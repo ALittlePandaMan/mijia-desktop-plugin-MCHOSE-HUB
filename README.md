@@ -10,7 +10,7 @@
 2. 在 **已安装** 中开启 MCHOSE HUB，插入 USB 线或 2.4G 接收器。
 3. 在米家 Desktop 的 **设备** 页面打开对应的鼠标或键盘卡片。
 
-使用本地 ZIP 安装时，从 Release 下载 `mijia-plugin.zip`，在商店点 **本地上传**。从本地开发预览版迁移时，先卸载同名预览插件，再安装并启用公开版。 [v0.1.0 Release](https://github.com/ALittlePandaMan/mijia-desktop-plugin-MCHOSE-HUB/releases/tag/v0.1.0)
+使用本地 ZIP 安装时，从 Release 下载 `mijia-plugin.zip`，在商店点 **本地上传**。从本地开发预览版迁移时，先卸载同名预览插件，再安装并启用公开版。 [最新 Release](https://github.com/ALittlePandaMan/mijia-desktop-plugin-MCHOSE-HUB/releases/latest)
 
 ## 支持范围
 
@@ -29,6 +29,14 @@ python package.py mchose-hub
 ```
 
 输出文件为 `dist/mchose-hub/mijia-plugin.zip`。
+
+## 自动发布
+
+插件源码、设备清单、SDK 或打包输入推送到 `main` 后，GitHub Actions 会运行测试，将最近稳定版本的补丁号加一，并发布新的 GitHub Release 和 `mijia-plugin.zip`。文档更新不会产生新版本。同一份已发布的代码重复运行时也不会产生新版本。
+
+要复建某个 Release，检出它的标签，再用 `python package.py mchose-hub --version 0.1.0` 构建，把参数换成标签对应的版本号。也可以在 Actions 中手动运行 **Release plugin**，默认只验证和打包。
+
+米家 Desktop 主仓库约每小时检查公开 Release，验证下载内容后更新商店目录。已经安装的用户可在插件详情点 **检查更新**，确认后再安装。 [商店目录](https://github.com/ALittlePandaMan/mijia-desktop/blob/main/plugins/registry-v1.json)
 
 ## 许可
 

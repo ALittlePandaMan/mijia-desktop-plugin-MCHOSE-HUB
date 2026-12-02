@@ -4,22 +4,29 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tomllib
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
+RELEASE_VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("plugin", type=Path, help="Directory containing Cargo.toml and manifest.json")
     p.add_argument("--output", type=Path)
+    p.add_argument("--version", help="Override the manifest version when building a tagged release")
     args = p.parse_args()
 
     directory = (ROOT / args.plugin).resolve()
     manifest_path = directory / "manifest.json"
     metadata = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if args.version:
+        if not RELEASE_VERSION.fullmatch(args.version):
+            p.error("Expected a stable release version such as 0.1.1")
+        metadata["version"] = args.version
     manifest = (json.dumps(metadata, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
     cargo_manifest = directory / "Cargo.toml"
     config = tomllib.loads(cargo_manifest.read_text(encoding="utf-8"))
