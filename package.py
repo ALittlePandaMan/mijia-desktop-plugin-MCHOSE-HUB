@@ -10,6 +10,7 @@ import tomllib
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
+MAX_MANIFEST = 1024 * 1024
 RELEASE_VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 
 
@@ -28,6 +29,8 @@ def main():
             p.error("Expected a stable release version such as 0.1.1")
         metadata["version"] = args.version
     manifest = (json.dumps(metadata, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+    if len(manifest) > MAX_MANIFEST:
+        p.error("manifest.json exceeds 1 MiB")
     cargo_manifest = directory / "Cargo.toml"
     config = tomllib.loads(cargo_manifest.read_text(encoding="utf-8"))
     crate = config.get("lib", {}).get("name", config["package"]["name"].replace("-", "_"))
@@ -38,8 +41,8 @@ def main():
         check=True, env=env,
     )
     wasm = (ROOT / "target/wasm32-unknown-unknown/release" / (crate + ".wasm")).read_bytes()
-    if len(manifest) > 320 * 1024 or len(wasm) > 1024 * 1024 or not wasm.startswith(b"\0asm"):
-        p.error("Manifest or WebAssembly module size/format is invalid")
+    if len(wasm) > 1024 * 1024 or not wasm.startswith(b"\0asm"):
+        p.error("WebAssembly module size/format is invalid")
     output = (args.output or ROOT / "dist" / directory.name / "mijia-plugin.zip").resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, "w") as archive:

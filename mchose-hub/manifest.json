@@ -3,7 +3,7 @@
   "id": "mchose.hub",
   "name": "MCHOSE HUB",
   "version": "0.1.0",
-  "host": ">=0.1.4, <0.2.0",
+  "host": ">=0.1.3, <0.2.0",
   "description": "通过 USB 有线或 2.4G 接收器管理兼容的迈从鼠标和键盘。",
   "devices": [
     {

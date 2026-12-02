@@ -6,14 +6,20 @@
 
 ### 从商店安装
 
-打开 **设置 → 插件 → 商店**，搜索 **MCHOSE HUB** 或 **迈从**，点击 **安装**。也可以在搜索框粘贴本仓库地址，点击 **查看插件** 后确认安装。
+打开 **设置 → 插件 → 商店**，搜索 **MCHOSE HUB** 或 **迈从**，点击 **安装**。
+
+### 通过 GitHub 链接安装
+
+在商店搜索框粘贴本仓库主页或指定的 Release 链接，点击 **查看插件**，按提示确认安装。 [仓库主页](https://github.com/ALittlePandaMan/mijia-desktop-plugin-MCHOSE-HUB) · [历史版本](https://github.com/ALittlePandaMan/mijia-desktop-plugin-MCHOSE-HUB/releases)
 
 ### 从 ZIP 安装
 
-1. 下载 `mijia-plugin.zip`。 [GitHub Releases](https://github.com/ALittlePandaMan/mijia-desktop-plugin-MCHOSE-HUB/releases/latest)
-2. 打开 **设置 → 插件 → 商店**，点击 **本地上传**，选择下载的 ZIP 文件并确认安装。
+1. 在 Release 的附件中下载 `mijia-plugin.zip`。 [最新发行](https://github.com/ALittlePandaMan/mijia-desktop-plugin-MCHOSE-HUB/releases/latest)
+2. 打开 **设置 → 插件 → 商店**，点击 **本地上传**，直接选择下载的 ZIP 文件并确认安装。
 
-安装后，在 **已安装** 中启用 MCHOSE HUB。插入 USB 线或 2.4G 接收器，就可以在 **设备** 页面打开鼠标或键盘卡片。
+## 连接设备
+
+安装后，在 **已安装** 中启用 MCHOSE HUB。通过 USB 数据线连接外设，或插入 2.4G 接收器并将外设切换到 2.4G 模式。在 **设备** 页面打开鼠标或键盘卡片，查看该型号可用的调节项。
 
 ## 支持范围
 
