@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 from zipfile import ZipFile
 
 
@@ -43,22 +44,33 @@ def main():
             gh("api", "--method", "PATCH", f"{endpoint}/{draft['id']}", "-f", f"target_commitish={source}")
     else:
         # Creating a draft for a new tag leaves the tag uncreated until publish.
-        gh(
-            "release", "create", tag, "--repo", repo, "--target", source,
-            "--draft", "--title", f"MCHOSE HUB {tag}", "--generate-notes",
-            "--notes-start-tag", previous, "--notes", MARKER,
-        )
-        pages = json.loads(gh("api", "--paginate", "--slurp", f"{endpoint}?per_page=100"))
-        draft, = (item for page in pages for item in page if item["tag_name"] == tag)
+        notes = json.loads(gh(
+            "api", "--method", "POST", f"{endpoint}/generate-notes",
+            "-f", f"tag_name={tag}", "-f", f"target_commitish={source}",
+            "-f", f"previous_tag_name={previous}",
+        ))
+        draft = json.loads(gh(
+            "api", "--method", "POST", endpoint,
+            "-f", f"tag_name={tag}", "-f", f"target_commitish={source}",
+            "-F", "draft=true", "-f", f"name=MCHOSE HUB {tag}",
+            "-f", f"body={MARKER}\n\n{notes['body']}",
+        ))
 
     content = file.read_bytes()
     digest = hashlib.sha256(content).hexdigest()
     gh("release", "upload", tag, str(file), "--clobber", "--repo", repo)
-    current = json.loads(gh("api", f"{endpoint}/{draft['id']}"))
-    if not current["draft"] or current["target_commitish"] != source:
-        sys.exit(f"Unexpected state for release draft {tag}")
-    asset, = (asset for asset in current["assets"] if asset["name"] == file.name)
-    if (asset["state"], asset["size"], asset["digest"]) != ("uploaded", len(content), f"sha256:{digest}"):
+    for attempt in range(4):
+        current = json.loads(gh("api", f"{endpoint}/{draft['id']}"))
+        if not current["draft"] or current["target_commitish"] != source:
+            sys.exit(f"Unexpected state for release draft {tag}")
+        assets = [asset for asset in current["assets"] if asset["name"] == file.name]
+        if len(assets) == 1:
+            asset = assets[0]
+            if (asset["state"], asset["size"], asset["digest"]) == ("uploaded", len(content), f"sha256:{digest}"):
+                break
+        if attempt < 3:
+            time.sleep(2 ** attempt)
+    else:
         sys.exit(f"GitHub asset verification failed for {tag}")
 
     published = json.loads(gh(
