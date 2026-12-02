@@ -44,7 +44,15 @@ def main():
     repo = os.environ["GITHUB_REPOSITORY"]
     endpoint = f"repos/{repo}/releases"
     pages = json.loads(gh("api", "--paginate", "--slurp", f"{endpoint}?per_page=100"))
-    candidates = [item for page in pages for item in page if item["tag_name"] == tag]
+    releases = [item for page in pages for item in page]
+    title = f"MCHOSE HUB {tag}"
+    candidates = [item for item in releases if item["tag_name"] == tag]
+    if not candidates:
+        candidates = [
+            item for item in releases
+            if item["draft"] and item["tag_name"].startswith("untagged-")
+            and item["name"] == title and MARKER in (item["body"] or "")
+        ]
     if len(candidates) > 1:
         sys.exit(f"Multiple releases have tag {tag}")
 
@@ -57,7 +65,11 @@ def main():
                 ["git", "merge-base", "--is-ancestor", draft["target_commitish"], source],
                 check=True,
             )
-            gh("api", "--method", "PATCH", f"{endpoint}/{draft['id']}", "-f", f"target_commitish={source}")
+        if (draft["target_commitish"], draft["tag_name"]) != (source, tag):
+            draft = json.loads(gh(
+                "api", "--method", "PATCH", f"{endpoint}/{draft['id']}",
+                "-f", f"tag_name={tag}", "-f", f"target_commitish={source}",
+            ))
     else:
         # Creating a draft for a new tag leaves the tag uncreated until publish.
         notes = json.loads(gh(
@@ -68,7 +80,7 @@ def main():
         draft = json.loads(gh(
             "api", "--method", "POST", endpoint,
             "-f", f"tag_name={tag}", "-f", f"target_commitish={source}",
-            "-F", "draft=true", "-f", f"name=MCHOSE HUB {tag}",
+            "-F", "draft=true", "-f", f"name={title}",
             "-f", f"body={MARKER}\n\n{notes['body']}",
         ))
 
@@ -99,6 +111,7 @@ def main():
     published = json.loads(gh(
         "api", "--method", "PATCH", f"{endpoint}/{draft['id']}",
         "-F", "draft=false", "-f", "make_latest=true",
+        "-f", f"tag_name={tag}", "-f", f"target_commitish={source}",
     ))
     if published["draft"] or published["tag_name"] != tag:
         sys.exit(f"GitHub did not publish {tag}")
