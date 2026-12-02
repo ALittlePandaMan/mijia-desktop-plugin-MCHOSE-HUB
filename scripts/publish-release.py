@@ -7,6 +7,8 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
 
@@ -15,6 +17,20 @@ MARKER = "<!-- mijia-plugin-auto-release -->"
 
 def gh(*args: str) -> str:
     return subprocess.check_output(["gh", *args], text=True, encoding="utf-8")
+
+
+def upload(repo, release_id, name, content):
+    query = urlencode({"name": name})
+    endpoint = f"https://uploads.github.com/repos/{repo}/releases/{release_id}/assets?{query}"
+    request = Request(endpoint, data=content, method="POST", headers={
+        "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+        "Content-Type": "application/zip",
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "mijia-mchose-plugin-release",
+    })
+    with urlopen(request, timeout=30) as response:
+        if response.status != 201:
+            raise ValueError("GitHub did not create the plugin asset")
 
 
 def main():
@@ -58,7 +74,14 @@ def main():
 
     content = file.read_bytes()
     digest = hashlib.sha256(content).hexdigest()
-    gh("release", "upload", tag, str(file), "--clobber", "--repo", repo)
+    existing = [asset for asset in draft["assets"] if asset["name"] == file.name]
+    if len(existing) > 1:
+        sys.exit(f"Duplicate plugin assets in draft {tag}")
+    expected = ("uploaded", len(content), f"sha256:{digest}")
+    if not existing or (existing[0]["state"], existing[0]["size"], existing[0]["digest"]) != expected:
+        if existing:
+            gh("api", "--method", "DELETE", f"{endpoint}/assets/{existing[0]['id']}")
+        upload(repo, draft["id"], file.name, content)
     for attempt in range(4):
         current = json.loads(gh("api", f"{endpoint}/{draft['id']}"))
         if not current["draft"] or current["target_commitish"] != source:
@@ -66,7 +89,7 @@ def main():
         assets = [asset for asset in current["assets"] if asset["name"] == file.name]
         if len(assets) == 1:
             asset = assets[0]
-            if (asset["state"], asset["size"], asset["digest"]) == ("uploaded", len(content), f"sha256:{digest}"):
+            if (asset["state"], asset["size"], asset["digest"]) == expected:
                 break
         if attempt < 3:
             time.sleep(2 ** attempt)

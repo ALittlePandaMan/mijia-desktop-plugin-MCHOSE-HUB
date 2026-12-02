@@ -11,6 +11,8 @@ on:
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
       - 'package.py'
+      - 'scripts/publish-release.py'
+      - '.github/workflows/release-plugin.yml'
   workflow_dispatch:
     inputs:
       publish:
