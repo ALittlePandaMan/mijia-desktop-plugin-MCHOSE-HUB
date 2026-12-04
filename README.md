@@ -14,7 +14,7 @@
 
 ### 从 ZIP 安装
 
-1. 在 Release 的附件中下载 `mijia-plugin.zip`。 [最新发行](https://github.com/ALittlePandaMan/mijia-desktop-plugin-MCHOSE-HUB/releases/latest)
+1. 在 Release 的附件中下载 `mijia-plugin.zip`。 [选择发行版本](https://github.com/ALittlePandaMan/mijia-desktop-plugin-MCHOSE-HUB/releases)
 2. 打开 **设置 → 插件 → 商店**，点击 **本地上传**，直接选择下载的 ZIP 文件并确认安装。
 
 ## 连接设备
