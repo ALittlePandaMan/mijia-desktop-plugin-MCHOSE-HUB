@@ -57,7 +57,9 @@ jobs:
             printf 'sha=%s\nversion=%s\n' "$sha" "$PACKAGE_VERSION" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          latest=$(gh release view --json tagName --jq .tagName)
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name')
+          latest=$(printf '%s\n' "$releases" | awk '/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/' | sort -V | tail -n 1)
           if [[ ! "$latest" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "Expected a stable plugin release tag, got $latest" >&2
             exit 1

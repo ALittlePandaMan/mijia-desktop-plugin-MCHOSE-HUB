@@ -108,9 +108,11 @@ def main():
     else:
         sys.exit(f"GitHub asset verification failed for {tag}")
 
+    # Older clients use GitHub's Latest endpoint for direct-link installations.
+    make_latest = "true" if manifest["pluginApi"] == 1 else "false"
     published = json.loads(gh(
         "api", "--method", "PATCH", f"{endpoint}/{draft['id']}",
-        "-F", "draft=false", "-f", "make_latest=true",
+        "-F", "draft=false", "-f", f"make_latest={make_latest}",
         "-f", f"tag_name={tag}", "-f", f"target_commitish={source}",
     ))
     if published["draft"] or published["tag_name"] != tag:
