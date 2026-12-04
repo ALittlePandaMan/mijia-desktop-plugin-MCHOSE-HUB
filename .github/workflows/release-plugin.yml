@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'mchose-hub/src/**'
+      - 'mchose-hub/assets/**'
       - 'mchose-hub/manifest.json'
       - 'mchose-hub/Cargo.toml'
       - 'sdk/**'
@@ -64,7 +65,7 @@ jobs:
           git merge-base --is-ancestor "$latest^{commit}" "$sha"
           version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
           changed=true
-          if git diff --quiet "$latest" "$sha" -- mchose-hub/src mchose-hub/manifest.json mchose-hub/Cargo.toml sdk Cargo.toml Cargo.lock rust-toolchain.toml package.py; then
+          if git diff --quiet "$latest" "$sha" -- mchose-hub/src mchose-hub/assets mchose-hub/manifest.json mchose-hub/Cargo.toml sdk Cargo.toml Cargo.lock rust-toolchain.toml package.py; then
             changed=false
           elif [[ "$?" != 1 ]]; then
             exit 1
