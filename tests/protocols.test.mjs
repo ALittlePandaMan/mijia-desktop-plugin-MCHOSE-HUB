@@ -398,7 +398,7 @@ test('all 145 models render strict BlockNode trees matching Rust protocol.rs (de
     switches: new Set(['type', 'blockId', 'title', 'items']),
     'mode-card': new Set(['type', 'blockId', 'title', 'subtitle', 'prop', 'selected', 'options', 'variant', 'headerSwitch', 'disabled', 'action']),
     segmented: new Set(['type', 'blockId', 'title', 'prop', 'selected', 'options', 'disabled', 'action']),
-    slider: new Set(['type', 'blockId', 'title', 'prop', 'value', 'min', 'max', 'step', 'unit', 'decimals', 'disabled', 'action']),
+    slider: new Set(['type', 'blockId', 'title', 'prop', 'value', 'min', 'max', 'step', 'unit', 'decimals', 'discrete', 'valueLabels', 'footerSwitch', 'disabled', 'action']),
     stepper: new Set(['type', 'blockId', 'title', 'prop', 'value', 'min', 'max', 'step', 'unit', 'decimals', 'disabled', 'action']),
     brightness: new Set(['type', 'blockId', 'title', 'prop', 'value', 'min', 'max', 'step', 'disabled', 'action']),
     'color-temp': new Set(['type', 'blockId', 'title', 'prop', 'value', 'min', 'max', 'step', 'disabled', 'action']),
@@ -427,7 +427,8 @@ test('all 145 models render strict BlockNode trees matching Rust protocol.rs (de
     }
   };
 
-  let dropdownCount = 0;
+  let sleepCardCount = 0;
+  let windowsIconCount = 0;
   for (const model of MODELS) {
     const sampleValues = {};
     for (const ctrl of model.controls || []) {
@@ -453,9 +454,19 @@ test('all 145 models render strict BlockNode trees matching Rust protocol.rs (de
         } else if (blk.type === 'switches') {
           for (const it of blk.items) assertKeys(it, SUB_ALLOWED.switchItem, `${model.id} switch`);
         } else if (blk.type === 'mode-card') {
-          for (const o of blk.options) assertKeys(o, SUB_ALLOWED.modeOption, `${model.id} modeOption`);
+          for (const o of blk.options) {
+            assertKeys(o, SUB_ALLOWED.modeOption, `${model.id} modeOption`);
+            if (o.icon === 'windows') windowsIconCount++;
+            if (blk.variant === 'icons') {
+              assert.ok(typeof o.icon === 'string' && o.icon.length > 0, `${model.id} ${blk.title} option "${o.label}" missing icon`);
+            }
+          }
+        } else if (blk.type === 'slider') {
+          if (blk.footerSwitch) {
+            sleepCardCount++;
+            assertKeys(blk.footerSwitch, SUB_ALLOWED.switchItem, `${model.id} slider.footerSwitch`);
+          }
         } else if (blk.type === 'dropdown') {
-          dropdownCount++;
           assert.ok(blk.selected === null || typeof blk.selected === 'string', `${model.id} dropdown.selected must be string|null`);
           for (const o of blk.options) assertKeys(o, SUB_ALLOWED.dropdownOption, `${model.id} dropdownOption`);
         } else if (blk.type === 'readings') {
@@ -467,5 +478,6 @@ test('all 145 models render strict BlockNode trees matching Rust protocol.rs (de
       }
     }
   }
-  assert.ok(dropdownCount > 0, 'Expected dropdown blocks to be covered across catalog');
+  assert.ok(sleepCardCount > 0, 'Expected unified sleep cards (slider + footerSwitch) to be covered across catalog');
+  assert.ok(windowsIconCount > 0, 'Expected Windows icon to be resolved across keyboards (including G87)');
 });

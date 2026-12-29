@@ -101,17 +101,10 @@ export function buildDeviceDescriptor(deviceId, model) {
     }
   }
 
-  // Build concise card subtitle: `在线 | 85%` (or `在线 | 85% | 1600 DPI` when DPI is present)
-  const subtitle = [{ prop: 'connectionText', fallback: '离线' }];
+  // Card subtitle: connected -> `已连接 | <battery>%` (or `已连接` if no battery), disconnected -> `未连接`
+  const subtitle = [{ prop: 'connectionText', fallback: '未连接' }];
   if (ctrlMap.has('battery')) {
     subtitle.push({ prop: 'battery', suffix: '%', fallback: '—' });
-  }
-  if (ctrlMap.has('dpi')) {
-    subtitle.push({ prop: 'dpi', suffix: ' DPI', fallback: '—' });
-  } else if (ctrlMap.has('polling-rate')) {
-    subtitle.push({ prop: 'pollingRate', fallback: '—' });
-  } else if (ctrlMap.has('polling-rate-reading')) {
-    subtitle.push({ prop: 'pollingRateReading', suffix: ' Hz', fallback: '—' });
   }
 
   // Dedicated large card presentation (shared between Home grid and Windows desktop widget)
@@ -196,16 +189,28 @@ export function buildDeviceDescriptor(deviceId, model) {
  * Converts a live device state snapshot into a `PublishStatePayload` for `ctx.devices.publishState`.
  */
 export function buildPublishPayload(model, state) {
-  const online = state.online;
+  const online = Boolean(state.online);
+  const controls = model.controls || [];
+  const hasBattery = controls.some((c) => c.id === 'battery');
   const props = {
-    connectionText: online ? '在线' : '离线',
+    connectionText: online ? '已连接' : '未连接',
   };
-  for (const ctrl of model.controls || []) {
+  for (const ctrl of controls) {
     if (ctrl.id === 'connection') continue;
     const key = propKeyForControl(ctrl.id);
     if (Object.prototype.hasOwnProperty.call(state.values, ctrl.id)) {
       props[key] = state.values[ctrl.id];
     }
+  }
+  let subtitle = '未连接';
+  if (online) {
+    if (hasBattery && typeof state.values.battery === 'number') {
+      subtitle = `已连接 | ${state.values.battery}%`;
+    } else {
+      subtitle = '已连接';
+    }
+  } else if (state.reading) {
+    subtitle = '正在读取';
   }
   return {
     connection: state.reading ? 'reading' : online ? 'connected' : 'disconnected',
@@ -213,6 +218,7 @@ export function buildPublishPayload(model, state) {
     cardOverride: {
       active: online,
       artwork: model.image || 'assets/icon.png',
+      subtitle,
     },
   };
 }
@@ -398,38 +404,32 @@ export function renderDeviceBlocks(model, state) {
         const cid = ids[0];
         const ctrl = ctrlMap.get(cid);
         if (!ctrl) continue;
-        const opts = controlOptions(ctrl, state);
+        const baseOpts = controlOptions(ctrl, state);
+        const omit = Array.isArray(item.omit) ? item.omit : null;
+        const opts = omit ? baseOpts.filter((o) => !omit.includes(o.value)) : baseOpts;
         const disabled = !online || ruleDisabled(view, values, cid);
-        if (opts.length > 6) {
-          secBlocks.push({
-            type: 'dropdown',
-            blockId: `blk-${cid}-${blockSeq++}`,
-            title: ctrl.label,
-            prop: propKeyForControl(cid),
-            selected:
-              values[cid] !== undefined && values[cid] !== null ? String(values[cid]) : null,
-            options: opts.map((o) => ({ value: String(o.value), label: o.label })),
-            disabled,
-            action: `set:${cid}`,
-          });
-        } else {
-          secBlocks.push({
-            type: 'mode-card',
-            blockId: `blk-${cid}-${blockSeq++}`,
-            title: ctrl.label,
-            subtitle: formatEnumLabel(ctrl, values[cid]),
-            prop: propKeyForControl(cid),
-            selected: values[cid] ?? null,
-            options: opts.map((o) => {
-              const iconMap = item.icons || {};
-              const icon = iconMap[String(o.value)] || iconMap['*'] || undefined;
-              return { value: o.value, label: o.label, icon };
-            }),
-            variant: item.segments ? 'segments' : 'icons',
-            disabled,
-            action: `set:${cid}`,
-          });
-        }
+        const iconMap = item.icons || {};
+        secBlocks.push({
+          type: 'mode-card',
+          blockId: `blk-${cid}-${blockSeq++}`,
+          title: ctrl.label,
+          subtitle: formatEnumLabel(ctrl, values[cid]),
+          prop: propKeyForControl(cid),
+          selected: values[cid] ?? null,
+          options: opts.map((o) => {
+            if (item.segments) return { value: o.value, label: o.label };
+            let glyph = iconMap[String(o.value)] || iconMap['*'] || undefined;
+            if (!glyph) {
+              if (o.label === 'Windows') glyph = 'windows';
+              else if (o.label === 'macOS') glyph = 'macos';
+              else glyph = 'device';
+            }
+            return { value: o.value, label: o.label, icon: glyph };
+          }),
+          variant: item.segments ? 'segments' : 'icons',
+          disabled,
+          action: `set:${cid}`,
+        });
       } else if (kind === 'brightness') {
         const cid = ids[0];
         const ctrl = ctrlMap.get(cid);
@@ -486,6 +486,7 @@ export function renderDeviceBlocks(model, state) {
           max: b.max,
           step: b.step || 1,
           unit: ctrl.unit || (item.suffix ? item.suffix.trim() : undefined) || undefined,
+          discrete: kind === 'discrete' ? true : undefined,
           disabled,
           action: `set:${cid}`,
         });
@@ -494,56 +495,82 @@ export function renderDeviceBlocks(model, state) {
         const toggleCid = ids.length > 1 ? ids[1] : null;
         const timeCtrl = ctrlMap.get(timeCid);
         const toggleCtrl = toggleCid ? ctrlMap.get(toggleCid) : null;
+        if (!timeCtrl) continue;
         const sleepEnabled = toggleCtrl ? Boolean(values[toggleCid]) : true;
-        if (toggleCtrl) {
-          secBlocks.push({
-            type: 'switches',
-            blockId: `blk-${toggleCid}-${blockSeq++}`,
-            items: [
-              {
-                id: toggleCid,
-                label: toggleCtrl.label,
-                prop: propKeyForControl(toggleCid),
-                checked: sleepEnabled,
-                disabled: !online,
-                action: `set:${toggleCid}`,
-              },
-            ],
-          });
-        }
-        if (timeCtrl) {
+        const footerSwitch = toggleCtrl
+          ? {
+              id: toggleCid,
+              label: toggleCtrl.label,
+              prop: propKeyForControl(toggleCid),
+              checked: sleepEnabled,
+              disabled: !online,
+              action: `set:${toggleCid}`,
+            }
+          : item.offLabel
+            ? {
+                id: `${timeCid}-off`,
+                label: item.offLabel,
+                checked: typeof values[timeCid] === 'number' && values[timeCid] === 0,
+                disabled: !online || typeof values[timeCid] !== 'number',
+                action: `set-sleep-off:${timeCid}`,
+              }
+            : undefined;
+
+        if (timeCtrl.kind === 'enum') {
+          const opts = controlOptions(timeCtrl, state);
+          const raw = values[timeCid];
+          const idx =
+            raw !== undefined && raw !== null
+              ? opts.findIndex((o) => o.value === raw)
+              : -1;
           const disabled = !online || !sleepEnabled || ruleDisabled(view, values, timeCid);
-          if (timeCtrl.kind === 'enum') {
-            secBlocks.push({
-              type: 'dropdown',
-              blockId: `blk-${timeCid}-${blockSeq++}`,
-              title: timeCtrl.label,
-              prop: propKeyForControl(timeCid),
-              selected:
-                values[timeCid] !== undefined && values[timeCid] !== null
-                  ? String(values[timeCid])
-                  : null,
-              options: (timeCtrl.options || []).map((o) => ({ value: String(o.value), label: o.label })),
-              disabled,
-              action: `set:${timeCid}`,
-            });
-          } else {
-            const b = rangeBounds(timeCtrl);
-            const raw = values[timeCid];
-            secBlocks.push({
-              type: 'slider',
-              blockId: `blk-${timeCid}-${blockSeq++}`,
-              title: timeCtrl.label,
-              prop: propKeyForControl(timeCid),
-              value: typeof raw === 'number' ? raw : null,
-              min: b.min,
-              max: b.max,
-              step: b.step || 1,
-              unit: timeCtrl.unit || '分钟',
-              disabled,
-              action: `set:${timeCid}`,
-            });
+          secBlocks.push({
+            type: 'slider',
+            blockId: `blk-${timeCid}-${blockSeq++}`,
+            title: timeCtrl.label,
+            prop: propKeyForControl(timeCid),
+            value: idx >= 0 ? idx : null,
+            min: 0,
+            max: Math.max(0, opts.length - 1),
+            step: 1,
+            discrete: true,
+            valueLabels: opts.map((o) => o.label),
+            footerSwitch,
+            disabled,
+            action: `set-enum-index:${timeCid}`,
+          });
+        } else {
+          const b = rangeBounds(timeCtrl);
+          const raw = values[timeCid];
+          const scale = typeof item.scale === 'number' && item.scale > 0 ? item.scale : 1;
+          const suffix = item.suffix ?? (timeCtrl.unit ? ` ${timeCtrl.unit}` : ' 分钟');
+          const minTick = item.offLabel ? 0 : typeof item.minimum === 'number' ? item.minimum : b.min;
+          const step = b.step || 1;
+          const labels = [];
+          for (let tick = minTick; tick <= b.max; tick += step) {
+            if (item.offLabel && tick === 0) {
+              labels.push(item.offLabel);
+            } else {
+              const scaled = Number((tick * scale).toFixed(scale > 1 ? 0 : 2));
+              labels.push(`${scaled}${suffix}`);
+            }
           }
+          const isOff = Boolean(item.offLabel && raw === 0);
+          const disabled = !online || !sleepEnabled || isOff || ruleDisabled(view, values, timeCid);
+          secBlocks.push({
+            type: 'slider',
+            blockId: `blk-${timeCid}-${blockSeq++}`,
+            title: timeCtrl.label,
+            prop: propKeyForControl(timeCid),
+            value: typeof raw === 'number' ? raw : null,
+            min: minTick,
+            max: b.max,
+            step,
+            valueLabels: labels,
+            footerSwitch,
+            disabled,
+            action: `set:${timeCid}`,
+          });
         }
       } else if (kind === 'switches') {
         const switchItems = [];

@@ -10,7 +10,7 @@ import { matchModelsForHid, MODELS_BY_ID } from './catalog.mjs';
 import { createCachedReadChannel, createLiveHidChannel } from './hid.mjs';
 import { adapt, IDENTIFY_CONTROL } from './protocols/index.mjs';
 
-const SCAN_INTERVAL_MS = 6000;
+const SCAN_INTERVAL_MS = 15000;
 
 function sanitizeDeviceId(modelId, idx) {
   const base = modelId.toLowerCase().replace(/[^a-z0-9._-]/g, '-');
@@ -160,27 +160,33 @@ export default {
             operation: 'read',
             sequenceSeed: this._nextSeed(),
           });
-          const online = connRes.ok && connRes.value === '在线';
-          state.online = online;
-          state.reading = false;
-          if (!online) {
-            state.detailLoaded = false;
+          const wasOnline = Boolean(state.online);
+          if (connRes.ok && connRes.value === '在线') {
+            state.missedPolls = 0;
+            state.online = true;
+          } else if (connRes.ok && connRes.value === '离线') {
+            state.missedPolls = (state.missedPolls || 0) + 1;
+            if (!wasOnline || state.missedPolls >= 2) {
+              state.online = false;
+              state.detailLoaded = false;
+            }
+          } else {
+            // Transient wireless/HID read miss: keep previously confirmed online state
+            // until 3 consecutive missed polls to avoid false "未连接" flickers.
+            state.missedPolls = (state.missedPolls || 0) + 1;
+            if (!wasOnline || state.missedPolls >= 3) {
+              state.online = false;
+              state.detailLoaded = false;
+            }
           }
+          state.reading = false;
 
-          if (online) {
+          if (connRes.ok && connRes.value === '在线') {
             const readList = fullRefresh
               ? (model.controls || []).filter(
                   (c) => c.id !== 'connection' && c.id !== 'dpi-stage-remove'
                 )
-              : (model.controls || []).filter(
-                  (c) =>
-                    c.id === 'battery' ||
-                    c.id === 'dpi' ||
-                    c.id === 'polling-rate' ||
-                    c.id === 'polling-rate-reading' ||
-                    c.id === 'dpi-stage' ||
-                    c.id === 'lighting-mode'
-                );
+              : (model.controls || []).filter((c) => c.id === 'battery');
 
             let lastPaceRpc = ch.getRpcCount();
             for (const ctrl of readList) {
@@ -192,9 +198,9 @@ export default {
                   continue;
                 }
               }
-              if (fullRefresh && ch.getRpcCount() - lastPaceRpc >= 18) {
+              if (fullRefresh && ch.getRpcCount() - lastPaceRpc >= 24) {
                 lastPaceRpc = ch.getRpcCount();
-                await this._delay(250);
+                await this._delay(180);
                 if (this._disposed) break;
               }
               try {
@@ -207,29 +213,17 @@ export default {
                 });
                 if (res.ok && res.kind === 'value') {
                   state.values[ctrl.id] = res.value;
+                  if (ctrl.id === 'sleep-time' && typeof res.value === 'number' && res.value > 0) {
+                    state.lastSleepTime = res.value;
+                  }
                   if (Array.isArray(res.options) && res.options.length > 0) {
                     state.dynamicOptions[ctrl.id] = res.options;
                   }
                 }
               } catch (ctrlErr) {
                 if (ctrlErr && ctrlErr.code === 'RATE_LIMITED') {
-                  await this._delay(350);
-                  if (this._disposed) break;
-                  try {
-                    const retry = await adapt(ch, {
-                      modelId: model.id,
-                      hidProductId: hid.productId,
-                      controlId: ctrl.id,
-                      operation: 'read',
-                      sequenceSeed: this._nextSeed(),
-                    });
-                    if (retry.ok && retry.kind === 'value') {
-                      state.values[ctrl.id] = retry.value;
-                      if (Array.isArray(retry.options) && retry.options.length > 0) {
-                        state.dynamicOptions[ctrl.id] = retry.options;
-                      }
-                    }
-                  } catch (_) {}
+                  // Stop this batch cleanly rather than retry-storming the circuit breaker.
+                  break;
                 }
               }
             }
@@ -239,9 +233,15 @@ export default {
           }
         });
       } catch (err) {
-        state.online = false;
         state.reading = false;
-        state.detailLoaded = false;
+        // Never flip online -> offline on transient RATE_LIMITED or single HID contention error.
+        if (!(err && err.code === 'RATE_LIMITED')) {
+          state.missedPolls = (state.missedPolls || 0) + 1;
+          if (!state.online || state.missedPolls >= 3) {
+            state.online = false;
+            state.detailLoaded = false;
+          }
+        }
         this._ctx.log.debug(`MCHOSE 设备 ${model.id} 轮询失败：${err?.message || err}`);
       } finally {
         if (fullRefresh) {
@@ -292,6 +292,8 @@ export default {
         reading: true,
         detailLoaded: false,
         detailLoading: false,
+        missedPolls: 0,
+        lastSleepTime: 2,
         values: {},
         dynamicOptions: {},
       };
@@ -300,10 +302,11 @@ export default {
       this._ctx.devices.publishState(deviceId, buildPublishPayload(model, state));
 
       const entry = { deviceId, model, hid, state };
+      const staggerMs = 600 + this._devices.size * 1000;
       this._devices.set(deviceId, entry);
       this._pathToDeviceId.set(hid.path, deviceId);
 
-      // Lightweight card poll on startup, then prefetch full detail controls quietly in background.
+      // Lightweight card poll on startup, then stagger background full-control prefetch per device.
       await this._pollDevice(entry, false);
       if (!this._disposed && entry.state.online && !entry.state.detailLoaded && !entry.state.detailLoading) {
         this._ctx.scheduler.setTimeout(() => {
@@ -317,7 +320,7 @@ export default {
             entry.state.detailLoading = true;
             void this._pollDevice(entry, true);
           }
-        }, 600);
+        }, staggerMs);
       }
     }
 
@@ -476,8 +479,41 @@ export default {
       }
       return;
     }
+    if (action.startsWith('set-enum-index:')) {
+      const cid = action.slice('set-enum-index:'.length);
+      const ctrl = (entry.model.controls || []).find((c) => c.id === cid);
+      const dyn = entry.state.dynamicOptions[cid];
+      const base = ctrl?.options || [];
+      const opts =
+        Array.isArray(dyn) && dyn.length > 0
+          ? dyn.map((v) => base.find((o) => o.value === v) || { value: v })
+          : base;
+      const idx = Math.round(Number(value));
+      if (idx >= 0 && idx < opts.length) {
+        return this._writeControl(deviceId, cid, opts[idx].value);
+      }
+      return;
+    }
+    if (action.startsWith('set-sleep-off:')) {
+      const cid = action.slice('set-sleep-off:'.length);
+      const checked = Boolean(value);
+      if (checked) {
+        const cur = entry.state.values[cid];
+        if (typeof cur === 'number' && cur > 0) entry.state.lastSleepTime = cur;
+        return this._writeControl(deviceId, cid, 0);
+      }
+      const restore =
+        typeof entry.state.lastSleepTime === 'number' && entry.state.lastSleepTime > 0
+          ? entry.state.lastSleepTime
+          : 2;
+      return this._writeControl(deviceId, cid, restore);
+    }
     if (action.startsWith('set:')) {
-      return this._writeControl(deviceId, action.slice(4), value);
+      const cid = action.slice(4);
+      if (cid === 'sleep-time' && Number(value) > 0) {
+        entry.state.lastSleepTime = Math.round(Number(value));
+      }
+      return this._writeControl(deviceId, cid, value);
     }
   },
 };

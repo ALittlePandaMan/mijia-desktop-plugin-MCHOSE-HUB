@@ -62,10 +62,10 @@ async function exchange(ch, request) {
   for (let attempt = 0; attempt <= 8; attempt++) {
     const reply = await ch.receiveInput(REPORT, LENGTH);
     if (!reply) return null;
-    if (checksum(reply, LENGTH) !== 0) return null;
+    if (checksum(reply, LENGTH) !== 0) continue;
     if (reply[1] === 0x0a) continue;
-    if (reply[1] !== command) return null;
-    if (exactEcho && !bytesEqual(reply, exactEcho)) return null;
+    if (reply[1] !== command) continue;
+    if (exactEcho && !bytesEqual(reply, exactEcho)) continue;
     return reply;
   }
   return null;

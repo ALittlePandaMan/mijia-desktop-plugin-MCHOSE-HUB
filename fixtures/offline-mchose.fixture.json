@@ -47,7 +47,7 @@
       "kind": "renderDetail",
       "deviceId": "g75-v2-8k-usb",
       "expectMinBlocks": 5,
-      "expectBlockTypes": ["header", "brightness", "slider", "dropdown", "mode-card", "switches"]
+      "expectBlockTypes": ["header", "brightness", "slider", "mode-card", "switches"]
     }
   ]
 }
