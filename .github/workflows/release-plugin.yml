@@ -3,14 +3,10 @@ on:
   push:
     branches: [main]
     paths:
-      - 'mchose-hub/src/**'
+      - 'mchose-hub/plugin.json'
+      - 'mchose-hub/dist/**'
       - 'mchose-hub/assets/**'
-      - 'mchose-hub/manifest.json'
-      - 'mchose-hub/Cargo.toml'
-      - 'sdk/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'rust-toolchain.toml'
+      - 'tests/**'
       - 'package.py'
       - 'scripts/publish-release.py'
       - '.github/workflows/release-plugin.yml'
@@ -40,6 +36,9 @@ jobs:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.package_version != '' && github.sha || 'main' }}
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Choose the version
         id: version
         env:
@@ -57,6 +56,7 @@ jobs:
             printf 'sha=%s\nversion=%s\n' "$sha" "$PACKAGE_VERSION" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          manifest_version=$(python3 -c 'import json; print(json.load(open("mchose-hub/plugin.json", encoding="utf-8"))["version"])')
           releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
             --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name')
           latest=$(printf '%s\n' "$releases" | awk '/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/' | sort -V | tail -n 1)
@@ -65,9 +65,10 @@ jobs:
             exit 1
           fi
           git merge-base --is-ancestor "$latest^{commit}" "$sha"
-          version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+          next_patch="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+          version=$(printf '%s\n%s\n' "$next_patch" "$manifest_version" | sort -V | tail -n 1)
           changed=true
-          if git diff --quiet "$latest" "$sha" -- mchose-hub/src mchose-hub/assets mchose-hub/manifest.json mchose-hub/Cargo.toml sdk Cargo.toml Cargo.lock rust-toolchain.toml package.py; then
+          if git diff --quiet "$latest" "$sha" -- mchose-hub/plugin.json mchose-hub/dist mchose-hub/assets tests package.py; then
             changed=false
           elif [[ "$?" != 1 ]]; then
             exit 1
@@ -81,8 +82,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         shell: bash
         run: |
-          rustup target add wasm32-unknown-unknown
-          cargo test --workspace --locked
+          node --test tests/protocols.test.mjs
           python3 package.py mchose-hub --version "$VERSION"
       - name: Upload the built plugin package
         if: github.event_name == 'workflow_dispatch' && inputs.package_version != ''

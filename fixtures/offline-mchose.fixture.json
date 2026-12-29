@@ -1,0 +1,39 @@
+{
+  "hostPlatform": {
+    "os": "windows",
+    "arch": "x64",
+    "target": "windows-x64",
+    "packageKind": "installer",
+    "hostVersion": "0.1.10"
+  },
+  "mock": {
+    "hidDevices": [
+      {
+        "path": "mock://mchose/g3-v2-usb",
+        "vendorId": 14391,
+        "productId": 16780,
+        "usagePage": 65281,
+        "usage": 16,
+        "productName": "MCHOSE G3 V2"
+      }
+    ],
+    "hidReads": {
+      "mock://mchose/g3-v2-usb": "00aa300000000000005800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  "expectInitialCard": {
+    "cardId": "@plugin:mchose.hub:g3-v2-usb",
+    "connection": "connected",
+    "subtitleContains": "88%",
+    "active": true
+  },
+  "expectMinCards": 1,
+  "actions": [
+    {
+      "kind": "renderDetail",
+      "deviceId": "g3-v2-usb",
+      "expectMinBlocks": 4,
+      "expectBlockTypes": ["header", "stepper", "mode-card", "slider"]
+    }
+  ]
+}

@@ -1,0 +1,881 @@
+{
+  "apiVersion": 3,
+  "id": "mchose.hub",
+  "name": "MCHOSE HUB",
+  "version": "0.2.0",
+  "description": "通过 USB 有线或 2.4G 接收器管理兼容的迈从（MCHOSE）鼠标和键盘（Plugin API v3）。",
+  "author": "ALittlePandaMan",
+  "homepage": "https://github.com/ALittlePandaMan/mijia-desktop-plugin-MCHOSE-HUB",
+  "license": "MIT",
+  "minHost": "0.1.10",
+  "icon": "assets/icon.png",
+  "platforms": [
+    "windows"
+  ],
+  "runtime": {
+    "kind": "js",
+    "entry": "dist/index.mjs"
+  },
+  "permissions": {
+    "hid": {
+      "devices": [
+        {
+          "vendorId": 1452,
+          "productId": 591,
+          "usagePage": 65280,
+          "usage": 1
+        },
+        {
+          "vendorId": 1452,
+          "productId": 591,
+          "usagePage": 65282,
+          "usage": 2
+        },
+        {
+          "vendorId": 3034,
+          "productId": 18274,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 6645,
+          "productId": 64560,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 6645,
+          "productId": 64561,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 9610,
+          "productId": 268,
+          "usagePage": 65280,
+          "usage": 1
+        },
+        {
+          "vendorId": 9610,
+          "productId": 441,
+          "usagePage": 65280,
+          "usage": 1
+        },
+        {
+          "vendorId": 9610,
+          "productId": 443,
+          "usagePage": 65280,
+          "usage": 1
+        },
+        {
+          "vendorId": 13652,
+          "productId": 62800,
+          "usagePage": 65282,
+          "usage": 2
+        },
+        {
+          "vendorId": 13652,
+          "productId": 62801,
+          "usagePage": 65282,
+          "usage": 2
+        },
+        {
+          "vendorId": 13652,
+          "productId": 62802,
+          "usagePage": 65282,
+          "usage": 2
+        },
+        {
+          "vendorId": 13652,
+          "productId": 62803,
+          "usagePage": 65282,
+          "usage": 2
+        },
+        {
+          "vendorId": 13652,
+          "productId": 62804,
+          "usagePage": 65282,
+          "usage": 2
+        },
+        {
+          "vendorId": 13652,
+          "productId": 62805,
+          "usagePage": 65282,
+          "usage": 2
+        },
+        {
+          "vendorId": 13652,
+          "productId": 62806,
+          "usagePage": 65282,
+          "usage": 2
+        },
+        {
+          "vendorId": 13652,
+          "productId": 64009,
+          "usagePage": 65282,
+          "usage": 2
+        },
+        {
+          "vendorId": 13652,
+          "productId": 64009,
+          "usagePage": 65284,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 17,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 32,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 48,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 49,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 112,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 161,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 176,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 177,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 192,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 4097,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 4104,
+          "usagePage": 65281,
+          "usage": 16
+        },
+        {
+          "vendorId": 14391,
+          "productId": 4105,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 4106,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 4107,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 4108,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 4116,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 4117,
+          "usagePage": 65408,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 4118,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 4120,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 4124,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 4125,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 4128,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 4129,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 8206,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 14391,
+          "productId": 8213,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 14391,
+          "productId": 8224,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 14391,
+          "productId": 8225,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 14391,
+          "productId": 8227,
+          "usagePage": 65408,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 8229,
+          "usagePage": 65408,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 8233,
+          "usagePage": 65408,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 12290,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 14391,
+          "productId": 12291,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 14391,
+          "productId": 12295,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 14391,
+          "productId": 12296,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 14391,
+          "productId": 12298,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 14391,
+          "productId": 12301,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 14391,
+          "productId": 12301,
+          "usagePage": 65280,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 12310,
+          "usagePage": 65280,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 12317,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 14391,
+          "productId": 12320,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 14391,
+          "productId": 12324,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 14391,
+          "productId": 12326,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 14391,
+          "productId": 12328,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 14391,
+          "productId": 12333,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 14391,
+          "productId": 12339,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 14391,
+          "productId": 12339,
+          "usagePage": 65329,
+          "usage": 116
+        },
+        {
+          "vendorId": 14391,
+          "productId": 12348,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 14391,
+          "productId": 12352,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16400,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16401,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16402,
+          "usagePage": 65281,
+          "usage": 16
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16403,
+          "usagePage": 65281,
+          "usage": 16
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16405,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16406,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16408,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16409,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16417,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16418,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16419,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16422,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16423,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16424,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16425,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16426,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16432,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16433,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16434,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16435,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16436,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16437,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16438,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16439,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16440,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16442,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16443,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16444,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16445,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16446,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16447,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16448,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16449,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16450,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16450,
+          "usagePage": 65281,
+          "usage": 16
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16656,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16720,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16780,
+          "usagePage": 65281,
+          "usage": 16
+        },
+        {
+          "vendorId": 14391,
+          "productId": 16965,
+          "usagePage": 65281,
+          "usage": 16
+        },
+        {
+          "vendorId": 16868,
+          "productId": 4097,
+          "usagePage": 65280,
+          "usage": 1
+        },
+        {
+          "vendorId": 16868,
+          "productId": 4099,
+          "usagePage": 65280,
+          "usage": 1
+        },
+        {
+          "vendorId": 16868,
+          "productId": 4353,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 16868,
+          "productId": 4354,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 16868,
+          "productId": 4612,
+          "usagePage": 65280,
+          "usage": 1
+        },
+        {
+          "vendorId": 16868,
+          "productId": 8193,
+          "usagePage": 65282,
+          "usage": 2
+        },
+        {
+          "vendorId": 16868,
+          "productId": 8196,
+          "usagePage": 65280,
+          "usage": 1
+        },
+        {
+          "vendorId": 16868,
+          "productId": 8196,
+          "usagePage": 65282,
+          "usage": 2
+        },
+        {
+          "vendorId": 16868,
+          "productId": 8449,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 16868,
+          "productId": 8451,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 16868,
+          "productId": 8466,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 16868,
+          "productId": 8468,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 16868,
+          "productId": 8470,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 16868,
+          "productId": 8472,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 16868,
+          "productId": 8474,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 16868,
+          "productId": 8476,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 16868,
+          "productId": 8480,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 16868,
+          "productId": 8482,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 16868,
+          "productId": 8482,
+          "usagePage": 65280,
+          "usage": 1
+        },
+        {
+          "vendorId": 16868,
+          "productId": 8486,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 16868,
+          "productId": 8498,
+          "usagePage": 1,
+          "usage": 0
+        },
+        {
+          "vendorId": 16868,
+          "productId": 8705,
+          "usagePage": 65280,
+          "usage": 1
+        },
+        {
+          "vendorId": 16868,
+          "productId": 8707,
+          "usagePage": 65280,
+          "usage": 1
+        },
+        {
+          "vendorId": 21075,
+          "productId": 16,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 21075,
+          "productId": 17,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 21075,
+          "productId": 32,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 21075,
+          "productId": 48,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 21075,
+          "productId": 49,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 21075,
+          "productId": 112,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 21075,
+          "productId": 161,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 21075,
+          "productId": 176,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 21075,
+          "productId": 177,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 21075,
+          "productId": 192,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 21075,
+          "productId": 4128,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 21075,
+          "productId": 4129,
+          "usagePage": 65281,
+          "usage": 1
+        },
+        {
+          "vendorId": 43172,
+          "productId": 8789,
+          "usagePage": 65281,
+          "usage": 16
+        },
+        {
+          "vendorId": 43173,
+          "productId": 8789,
+          "usagePage": 65281,
+          "usage": 16
+        }
+      ]
+    },
+    "storage": true
+  },
+  "optionalPermissions": {
+    "desktopWidgets": true
+  }
+}
