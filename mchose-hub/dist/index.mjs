@@ -3200,6 +3200,10 @@ var index_default = {
         state.reading = false;
         state.detailLoaded = false;
         this._ctx.log.debug(`MCHOSE \u8BBE\u5907 ${model.id} \u8F6E\u8BE2\u5931\u8D25\uFF1A${err?.message || err}`);
+      } finally {
+        if (fullRefresh) {
+          state.detailLoading = false;
+        }
       }
       if (!this._disposed && this._devices.has(deviceId)) {
         this._ctx.devices.publishState(deviceId, buildPublishPayload(model, state));
@@ -3237,6 +3241,7 @@ var index_default = {
         online: false,
         reading: true,
         detailLoaded: false,
+        detailLoading: false,
         values: {},
         dynamicOptions: {}
       };
@@ -3247,6 +3252,14 @@ var index_default = {
       this._devices.set(deviceId, entry);
       this._pathToDeviceId.set(hid.path, deviceId);
       await this._pollDevice(entry, false);
+      if (!this._disposed && entry.state.online && !entry.state.detailLoaded && !entry.state.detailLoading) {
+        this._ctx.scheduler.setTimeout(() => {
+          if (!this._disposed && this._devices.get(deviceId) === entry && entry.state.online && !entry.state.detailLoaded && !entry.state.detailLoading) {
+            entry.state.detailLoading = true;
+            void this._pollDevice(entry, true);
+          }
+        }, 600);
+      }
     }
     for (const [path, deviceId] of [...this._pathToDeviceId.entries()]) {
       if (!activePaths.has(path)) {
@@ -3334,9 +3347,9 @@ var index_default = {
   async renderDetail(deviceId) {
     const entry = this._devices.get(deviceId);
     if (!entry) return [];
-    if (entry.state.online && !entry.state.detailLoaded) {
-      entry.state.detailLoaded = true;
-      await this._pollDevice(entry, true);
+    if (entry.state.online && !entry.state.detailLoaded && !entry.state.detailLoading) {
+      entry.state.detailLoading = true;
+      void this._pollDevice(entry, true);
     }
     return renderDeviceBlocks(entry.model, entry.state);
   },

@@ -243,6 +243,10 @@ export default {
         state.reading = false;
         state.detailLoaded = false;
         this._ctx.log.debug(`MCHOSE 设备 ${model.id} 轮询失败：${err?.message || err}`);
+      } finally {
+        if (fullRefresh) {
+          state.detailLoading = false;
+        }
       }
       if (!this._disposed && this._devices.has(deviceId)) {
         this._ctx.devices.publishState(deviceId, buildPublishPayload(model, state));
@@ -287,6 +291,7 @@ export default {
         online: false,
         reading: true,
         detailLoaded: false,
+        detailLoading: false,
         values: {},
         dynamicOptions: {},
       };
@@ -298,8 +303,22 @@ export default {
       this._devices.set(deviceId, entry);
       this._pathToDeviceId.set(hid.path, deviceId);
 
-      // Lightweight card poll on startup (full control scan runs lazily on detail open).
+      // Lightweight card poll on startup, then prefetch full detail controls quietly in background.
       await this._pollDevice(entry, false);
+      if (!this._disposed && entry.state.online && !entry.state.detailLoaded && !entry.state.detailLoading) {
+        this._ctx.scheduler.setTimeout(() => {
+          if (
+            !this._disposed &&
+            this._devices.get(deviceId) === entry &&
+            entry.state.online &&
+            !entry.state.detailLoaded &&
+            !entry.state.detailLoading
+          ) {
+            entry.state.detailLoading = true;
+            void this._pollDevice(entry, true);
+          }
+        }, 600);
+      }
     }
 
     // Remove unplugged devices cleanly from registry.
@@ -398,10 +417,11 @@ export default {
   async renderDetail(deviceId) {
     const entry = this._devices.get(deviceId);
     if (!entry) return [];
-    // Ensure full control state is populated the first time user opens the detail drawer.
-    if (entry.state.online && !entry.state.detailLoaded) {
-      entry.state.detailLoaded = true;
-      await this._pollDevice(entry, true);
+    // Never block detail rendering on HID I/O: return immediately with known state,
+    // and trigger full control sync in the background if not yet loaded.
+    if (entry.state.online && !entry.state.detailLoaded && !entry.state.detailLoading) {
+      entry.state.detailLoading = true;
+      void this._pollDevice(entry, true);
     }
     return renderDeviceBlocks(entry.model, entry.state);
   },
