@@ -41,7 +41,7 @@
       "kind": "renderDetail",
       "deviceId": "g3-v2-usb",
       "expectMinBlocks": 4,
-      "expectBlockTypes": ["header", "stepper", "mode-card", "action-footer", "slider"]
+      "expectBlockTypes": ["header", "stepper", "mode-card", "slider"]
     },
     {
       "kind": "renderDetail",

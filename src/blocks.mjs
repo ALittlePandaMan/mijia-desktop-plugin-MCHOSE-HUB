@@ -238,24 +238,14 @@ export function renderDeviceBlocks(model, state) {
   const view = model.view || {};
   const online = Boolean(state.online);
   const values = state.values || {};
-  const transportLabel =
-    model.connection === '24g' ? '2.4G 无线' : model.connection === 'usb' ? 'USB 有线' : 'HID 外设';
-
-  const metrics = [];
+  const status = [];
   if (ctrlMap.has('battery')) {
     const bat = values.battery;
-    metrics.push({ label: '电量', value: typeof bat === 'number' ? `${bat}%` : '—' });
-  }
-  if (ctrlMap.has('dpi')) {
-    const dpi = values.dpi;
-    metrics.push({ label: '当前 DPI', value: typeof dpi === 'number' ? `${dpi} DPI` : '—' });
-  }
-  if (ctrlMap.has('polling-rate')) {
-    const pr = values['polling-rate'];
-    metrics.push({ label: '回报率', value: typeof pr === 'number' ? `${pr} Hz` : '—' });
-  } else if (ctrlMap.has('polling-rate-reading')) {
-    const pr = values['polling-rate-reading'];
-    metrics.push({ label: '回报率', value: typeof pr === 'number' ? `${pr} Hz` : '—' });
+    status.push({
+      label: '电量',
+      value: typeof bat === 'number' ? `${bat}%` : '—',
+      icon: 'battery',
+    });
   }
 
   const blocks = [
@@ -263,15 +253,13 @@ export function renderDeviceBlocks(model, state) {
       type: 'header',
       blockId: 'mchose-header',
       title: model.name,
-      subtitle: `${transportLabel} · ${online ? '在线' : '离线'}`,
       artwork: model.image || 'assets/icon.png',
-      badge: model.deviceType === 'keyboard' ? '键盘' : '鼠标',
+      badge: model.deviceType === 'keyboard' ? '键盘' : undefined,
       connection: {
-        label: online ? '已连接' : '离线',
+        label: online ? '已连接' : '设备未连接',
         online,
-        transport: transportLabel,
       },
-      metrics: metrics.length ? metrics : undefined,
+      status: status.length ? status : undefined,
     },
   ];
 
@@ -338,55 +326,71 @@ export function renderDeviceBlocks(model, state) {
           stageCfg && stageCfg.count && typeof values[stageCfg.count] === 'number'
             ? values[stageCfg.count]
             : opts.length;
-        const stageOptions = opts.map((o) => {
+        const visibleOpts =
+          typeof count === 'number' ? opts.filter((o) => Number(o.value) <= count) : opts;
+        const stageUnit = stageCfg && ctrlMap.get(stageCfg.value)?.unit;
+        const stageOptions = visibleOpts.map((o) => {
           const slotCid = stageCfg && stageCfg.slots ? stageCfg.slots[Number(o.value) - 1] : null;
           const slotDpi = slotCid ? values[slotCid] : null;
           return {
             value: o.value,
-            label: typeof slotDpi === 'number' ? `${o.label} · ${slotDpi}` : o.label,
+            label:
+              typeof slotDpi === 'number'
+                ? `${slotDpi.toLocaleString('zh-CN')}${stageUnit ? ` ${stageUnit}` : ''}`
+                : '—',
+            icon: `digit:${o.value}`,
           };
         });
+        if (stageCfg && stageCfg.count && stageCfg.remove) {
+          stageOptions.push(
+            {
+              value: '__stage_add__',
+              label: '添加当前挡位',
+              icon: 'plus',
+              disabled: !online || typeof count !== 'number' || count >= 6,
+            },
+            {
+              value: '__stage_remove__',
+              label: '删除当前挡位',
+              icon: 'minus',
+              disabled: !online || typeof count !== 'number' || count <= 1 || typeof stageVal !== 'number',
+            }
+          );
+        }
         secBlocks.push({
           type: 'mode-card',
           blockId: `blk-${cid}-${blockSeq++}`,
           title: ctrl.label,
-          subtitle: typeof count === 'number' ? `共 ${count} 挡` : undefined,
+          subtitle: typeof stageVal === 'number' ? `第 ${stageVal} 挡` : '—',
           prop: propKeyForControl(cid),
           selected: stageVal ?? null,
           options: stageOptions,
-          variant: 'segments',
+          variant: 'icons',
           disabled: !online,
           action: `set:${cid}`,
         });
-        if (stageCfg && stageCfg.count && stageCfg.remove) {
-          secBlocks.push({
-            type: 'action-footer',
-            blockId: `blk-stage-ops-${blockSeq++}`,
-            secondary: {
-              label: '删除当前挡位',
-              action: 'stage:remove',
-              disabled: !online || typeof count !== 'number' || count <= 1 || typeof stageVal !== 'number',
-            },
-            primary: {
-              label: '新增 DPI 挡位',
-              action: 'stage:add',
-              disabled: !online || typeof count !== 'number' || count >= 6,
-            },
-          });
-        }
       } else if (kind === 'rate') {
         const cid = ids[0];
         const ctrl = ctrlMap.get(cid);
         if (!ctrl) continue;
         const opts = controlOptions(ctrl, state);
+        const ranked = (ctrl.options || []).map((o) => Number(o.value)).sort((a, b) => a - b);
         secBlocks.push({
           type: 'mode-card',
           blockId: `blk-${cid}-${blockSeq++}`,
           title: ctrl.label,
+          subtitle: formatEnumLabel(ctrl, values[cid]),
           prop: propKeyForControl(cid),
           selected: values[cid] ?? null,
-          options: opts.map((o) => ({ value: o.value, label: o.label })),
-          variant: 'segments',
+          options: opts.map((o) => {
+            const idx = ranked.indexOf(Number(o.value));
+            const strength =
+              ranked.length <= 1 || idx < 0
+                ? 4
+                : 1 + Math.round((3 * idx) / (ranked.length - 1));
+            return { value: o.value, label: o.label, icon: `rate-bars:${strength}` };
+          }),
+          variant: 'icons',
           disabled: !online || ruleDisabled(view, values, cid),
           action: `set:${cid}`,
         });
@@ -413,6 +417,7 @@ export function renderDeviceBlocks(model, state) {
             type: 'mode-card',
             blockId: `blk-${cid}-${blockSeq++}`,
             title: ctrl.label,
+            subtitle: formatEnumLabel(ctrl, values[cid]),
             prop: propKeyForControl(cid),
             selected: values[cid] ?? null,
             options: opts.map((o) => {
@@ -420,7 +425,7 @@ export function renderDeviceBlocks(model, state) {
               const icon = iconMap[String(o.value)] || iconMap['*'] || undefined;
               return { value: o.value, label: o.label, icon };
             }),
-            variant: item.icons ? 'icons' : 'segments',
+            variant: item.segments ? 'segments' : 'icons',
             disabled,
             action: `set:${cid}`,
           });
@@ -432,18 +437,19 @@ export function renderDeviceBlocks(model, state) {
         const b = rangeBounds(ctrl);
         const raw = values[cid];
         const disabled = !online || ruleDisabled(view, values, cid);
-        if (b.max === 100 && b.min <= 25) {
+        const scale = typeof item.scale === 'number' && item.scale > 1 ? item.scale : 1;
+        if ((b.max * scale === 100 && b.min * scale <= 25) || (b.max === 100 && b.min <= 25)) {
           secBlocks.push({
             type: 'brightness',
             blockId: `blk-${cid}-${blockSeq++}`,
             title: ctrl.label,
             prop: propKeyForControl(cid),
-            value: typeof raw === 'number' ? raw : null,
-            min: b.min,
-            max: b.max,
-            step: b.step || 1,
+            value: typeof raw === 'number' ? raw * scale : null,
+            min: b.min * scale,
+            max: b.max * scale,
+            step: (b.step || 1) * scale,
             disabled,
-            action: `set:${cid}`,
+            action: scale > 1 ? `set-scaled:${scale}:${cid}` : `set:${cid}`,
           });
         } else {
           secBlocks.push({

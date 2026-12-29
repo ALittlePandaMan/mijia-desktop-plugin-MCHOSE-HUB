@@ -206,37 +206,27 @@ function renderDeviceBlocks(model, state) {
   const view = model.view || {};
   const online = Boolean(state.online);
   const values = state.values || {};
-  const transportLabel = model.connection === "24g" ? "2.4G \u65E0\u7EBF" : model.connection === "usb" ? "USB \u6709\u7EBF" : "HID \u5916\u8BBE";
-  const metrics = [];
+  const status = [];
   if (ctrlMap.has("battery")) {
     const bat = values.battery;
-    metrics.push({ label: "\u7535\u91CF", value: typeof bat === "number" ? `${bat}%` : "\u2014" });
-  }
-  if (ctrlMap.has("dpi")) {
-    const dpi = values.dpi;
-    metrics.push({ label: "\u5F53\u524D DPI", value: typeof dpi === "number" ? `${dpi} DPI` : "\u2014" });
-  }
-  if (ctrlMap.has("polling-rate")) {
-    const pr = values["polling-rate"];
-    metrics.push({ label: "\u56DE\u62A5\u7387", value: typeof pr === "number" ? `${pr} Hz` : "\u2014" });
-  } else if (ctrlMap.has("polling-rate-reading")) {
-    const pr = values["polling-rate-reading"];
-    metrics.push({ label: "\u56DE\u62A5\u7387", value: typeof pr === "number" ? `${pr} Hz` : "\u2014" });
+    status.push({
+      label: "\u7535\u91CF",
+      value: typeof bat === "number" ? `${bat}%` : "\u2014",
+      icon: "battery"
+    });
   }
   const blocks = [
     {
       type: "header",
       blockId: "mchose-header",
       title: model.name,
-      subtitle: `${transportLabel} \xB7 ${online ? "\u5728\u7EBF" : "\u79BB\u7EBF"}`,
       artwork: model.image || "assets/icon.png",
-      badge: model.deviceType === "keyboard" ? "\u952E\u76D8" : "\u9F20\u6807",
+      badge: model.deviceType === "keyboard" ? "\u952E\u76D8" : void 0,
       connection: {
-        label: online ? "\u5DF2\u8FDE\u63A5" : "\u79BB\u7EBF",
-        online,
-        transport: transportLabel
+        label: online ? "\u5DF2\u8FDE\u63A5" : "\u8BBE\u5907\u672A\u8FDE\u63A5",
+        online
       },
-      metrics: metrics.length ? metrics : void 0
+      status: status.length ? status : void 0
     }
   ];
   const sections = Array.isArray(view.sections) ? view.sections : [];
@@ -295,55 +285,64 @@ function renderDeviceBlocks(model, state) {
         const stageVal = values[cid];
         const stageCfg = view.stages || null;
         const count = stageCfg && stageCfg.count && typeof values[stageCfg.count] === "number" ? values[stageCfg.count] : opts.length;
-        const stageOptions = opts.map((o) => {
+        const visibleOpts = typeof count === "number" ? opts.filter((o) => Number(o.value) <= count) : opts;
+        const stageUnit = stageCfg && ctrlMap.get(stageCfg.value)?.unit;
+        const stageOptions = visibleOpts.map((o) => {
           const slotCid = stageCfg && stageCfg.slots ? stageCfg.slots[Number(o.value) - 1] : null;
           const slotDpi = slotCid ? values[slotCid] : null;
           return {
             value: o.value,
-            label: typeof slotDpi === "number" ? `${o.label} \xB7 ${slotDpi}` : o.label
+            label: typeof slotDpi === "number" ? `${slotDpi.toLocaleString("zh-CN")}${stageUnit ? ` ${stageUnit}` : ""}` : "\u2014",
+            icon: `digit:${o.value}`
           };
         });
+        if (stageCfg && stageCfg.count && stageCfg.remove) {
+          stageOptions.push(
+            {
+              value: "__stage_add__",
+              label: "\u6DFB\u52A0\u5F53\u524D\u6321\u4F4D",
+              icon: "plus",
+              disabled: !online || typeof count !== "number" || count >= 6
+            },
+            {
+              value: "__stage_remove__",
+              label: "\u5220\u9664\u5F53\u524D\u6321\u4F4D",
+              icon: "minus",
+              disabled: !online || typeof count !== "number" || count <= 1 || typeof stageVal !== "number"
+            }
+          );
+        }
         secBlocks.push({
           type: "mode-card",
           blockId: `blk-${cid}-${blockSeq++}`,
           title: ctrl.label,
-          subtitle: typeof count === "number" ? `\u5171 ${count} \u6321` : void 0,
+          subtitle: typeof stageVal === "number" ? `\u7B2C ${stageVal} \u6321` : "\u2014",
           prop: propKeyForControl(cid),
           selected: stageVal ?? null,
           options: stageOptions,
-          variant: "segments",
+          variant: "icons",
           disabled: !online,
           action: `set:${cid}`
         });
-        if (stageCfg && stageCfg.count && stageCfg.remove) {
-          secBlocks.push({
-            type: "action-footer",
-            blockId: `blk-stage-ops-${blockSeq++}`,
-            secondary: {
-              label: "\u5220\u9664\u5F53\u524D\u6321\u4F4D",
-              action: "stage:remove",
-              disabled: !online || typeof count !== "number" || count <= 1 || typeof stageVal !== "number"
-            },
-            primary: {
-              label: "\u65B0\u589E DPI \u6321\u4F4D",
-              action: "stage:add",
-              disabled: !online || typeof count !== "number" || count >= 6
-            }
-          });
-        }
       } else if (kind === "rate") {
         const cid = ids[0];
         const ctrl = ctrlMap.get(cid);
         if (!ctrl) continue;
         const opts = controlOptions(ctrl, state);
+        const ranked = (ctrl.options || []).map((o) => Number(o.value)).sort((a, b) => a - b);
         secBlocks.push({
           type: "mode-card",
           blockId: `blk-${cid}-${blockSeq++}`,
           title: ctrl.label,
+          subtitle: formatEnumLabel(ctrl, values[cid]),
           prop: propKeyForControl(cid),
           selected: values[cid] ?? null,
-          options: opts.map((o) => ({ value: o.value, label: o.label })),
-          variant: "segments",
+          options: opts.map((o) => {
+            const idx = ranked.indexOf(Number(o.value));
+            const strength = ranked.length <= 1 || idx < 0 ? 4 : 1 + Math.round(3 * idx / (ranked.length - 1));
+            return { value: o.value, label: o.label, icon: `rate-bars:${strength}` };
+          }),
+          variant: "icons",
           disabled: !online || ruleDisabled(view, values, cid),
           action: `set:${cid}`
         });
@@ -369,6 +368,7 @@ function renderDeviceBlocks(model, state) {
             type: "mode-card",
             blockId: `blk-${cid}-${blockSeq++}`,
             title: ctrl.label,
+            subtitle: formatEnumLabel(ctrl, values[cid]),
             prop: propKeyForControl(cid),
             selected: values[cid] ?? null,
             options: opts.map((o) => {
@@ -376,7 +376,7 @@ function renderDeviceBlocks(model, state) {
               const icon = iconMap[String(o.value)] || iconMap["*"] || void 0;
               return { value: o.value, label: o.label, icon };
             }),
-            variant: item.icons ? "icons" : "segments",
+            variant: item.segments ? "segments" : "icons",
             disabled,
             action: `set:${cid}`
           });
@@ -388,18 +388,19 @@ function renderDeviceBlocks(model, state) {
         const b = rangeBounds(ctrl);
         const raw = values[cid];
         const disabled = !online || ruleDisabled(view, values, cid);
-        if (b.max === 100 && b.min <= 25) {
+        const scale = typeof item.scale === "number" && item.scale > 1 ? item.scale : 1;
+        if (b.max * scale === 100 && b.min * scale <= 25 || b.max === 100 && b.min <= 25) {
           secBlocks.push({
             type: "brightness",
             blockId: `blk-${cid}-${blockSeq++}`,
             title: ctrl.label,
             prop: propKeyForControl(cid),
-            value: typeof raw === "number" ? raw : null,
-            min: b.min,
-            max: b.max,
-            step: b.step || 1,
+            value: typeof raw === "number" ? raw * scale : null,
+            min: b.min * scale,
+            max: b.max * scale,
+            step: (b.step || 1) * scale,
             disabled,
-            action: `set:${cid}`
+            action: scale > 1 ? `set-scaled:${scale}:${cid}` : `set:${cid}`
           });
         } else {
           secBlocks.push({
@@ -3361,7 +3362,7 @@ var index_default = {
   async onBlockAction({ deviceId, action, value }) {
     const entry = this._devices.get(deviceId);
     if (!entry) return;
-    if (action === "stage:add") {
+    if (action === "stage:add" || value === "__stage_add__") {
       const stageCfg = entry.model.view && entry.model.view.stages;
       const curCount = stageCfg && stageCfg.count ? entry.state.values[stageCfg.count] : null;
       if (typeof curCount === "number" && curCount < 6) {
@@ -3369,11 +3370,21 @@ var index_default = {
       }
       return;
     }
-    if (action === "stage:remove") {
+    if (action === "stage:remove" || value === "__stage_remove__") {
       const stageCfg = entry.model.view && entry.model.view.stages;
       const curStage = stageCfg && stageCfg.active ? entry.state.values[stageCfg.active] : null;
       if (typeof curStage === "number" && stageCfg.remove) {
         return this._writeControl(deviceId, stageCfg.remove, curStage);
+      }
+      return;
+    }
+    if (action.startsWith("set-scaled:")) {
+      const parts = action.split(":");
+      const scale = Number(parts[1]);
+      const cid = parts.slice(2).join(":");
+      const num = typeof value === "number" ? value : Number(value);
+      if (Number.isFinite(scale) && scale > 0 && Number.isFinite(num)) {
+        return this._writeControl(deviceId, cid, Math.round(num / scale));
       }
       return;
     }

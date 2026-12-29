@@ -321,7 +321,13 @@ test('Hub Mouse Feature (inverted) & 0x4D Input protocols: probe, DPI, polling r
   });
   assert.equal(blocks[0].type, 'header');
   assert.ok(blocks.some((b) => b.type === 'stepper' && b.prop === 'dpi' && b.value === 1600));
-  assert.ok(blocks.some((b) => b.type === 'action-footer' && b.primary.action === 'stage:add'));
+  const stageBlk = blocks.find((b) => b.type === 'mode-card' && b.prop === 'dpiStage');
+  assert.ok(
+    stageBlk &&
+      stageBlk.variant === 'icons' &&
+      stageBlk.options.some((o) => o.value === '__stage_add__' && o.icon === 'plus') &&
+      stageBlk.options.some((o) => o.value === '__stage_remove__' && o.icon === 'minus')
+  );
   // In mode 1 (常亮), dpi-light-speed rule requires mode 2 -> must be disabled!
   const speedBlk = blocks.find((b) => b.prop === 'dpiLightSpeed');
   assert.ok(speedBlk && speedBlk.disabled === true);
@@ -407,6 +413,7 @@ test('all 145 models render strict BlockNode trees matching Rust protocol.rs (de
   const SUB_ALLOWED = {
     connection: new Set(['label', 'online', 'transport']),
     metric: new Set(['label', 'value']),
+    statusItem: new Set(['label', 'value', 'icon']),
     switchItem: new Set(['id', 'label', 'prop', 'checked', 'disabled', 'action']),
     modeOption: new Set(['value', 'label', 'icon', 'disabled']),
     dropdownOption: new Set(['value', 'label']),
@@ -442,6 +449,7 @@ test('all 145 models render strict BlockNode trees matching Rust protocol.rs (de
         if (blk.type === 'header') {
           if (blk.connection) assertKeys(blk.connection, SUB_ALLOWED.connection, `${model.id} header.connection`);
           for (const m of blk.metrics || []) assertKeys(m, SUB_ALLOWED.metric, `${model.id} header.metric`);
+          for (const st of blk.status || []) assertKeys(st, SUB_ALLOWED.statusItem, `${model.id} header.status`);
         } else if (blk.type === 'switches') {
           for (const it of blk.items) assertKeys(it, SUB_ALLOWED.switchItem, `${model.id} switch`);
         } else if (blk.type === 'mode-card') {

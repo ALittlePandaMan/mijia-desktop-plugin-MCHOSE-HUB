@@ -430,7 +430,7 @@ export default {
   async onBlockAction({ deviceId, action, value }) {
     const entry = this._devices.get(deviceId);
     if (!entry) return;
-    if (action === 'stage:add') {
+    if (action === 'stage:add' || value === '__stage_add__') {
       const stageCfg = entry.model.view && entry.model.view.stages;
       const curCount = stageCfg && stageCfg.count ? entry.state.values[stageCfg.count] : null;
       if (typeof curCount === 'number' && curCount < 6) {
@@ -438,11 +438,21 @@ export default {
       }
       return;
     }
-    if (action === 'stage:remove') {
+    if (action === 'stage:remove' || value === '__stage_remove__') {
       const stageCfg = entry.model.view && entry.model.view.stages;
       const curStage = stageCfg && stageCfg.active ? entry.state.values[stageCfg.active] : null;
       if (typeof curStage === 'number' && stageCfg.remove) {
         return this._writeControl(deviceId, stageCfg.remove, curStage);
+      }
+      return;
+    }
+    if (action.startsWith('set-scaled:')) {
+      const parts = action.split(':');
+      const scale = Number(parts[1]);
+      const cid = parts.slice(2).join(':');
+      const num = typeof value === 'number' ? value : Number(value);
+      if (Number.isFinite(scale) && scale > 0 && Number.isFinite(num)) {
+        return this._writeControl(deviceId, cid, Math.round(num / scale));
       }
       return;
     }
