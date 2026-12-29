@@ -15,6 +15,14 @@
         "usagePage": 65281,
         "usage": 16,
         "productName": "MCHOSE G3 V2"
+      },
+      {
+        "path": "mock://mchose/g75-v2-8k-usb",
+        "vendorId": 14391,
+        "productId": 8225,
+        "usagePage": 1,
+        "usage": 0,
+        "productName": "MCHOSE G75 V2"
       }
     ],
     "hidReads": {
@@ -27,13 +35,19 @@
     "subtitleContains": "88%",
     "active": true
   },
-  "expectMinCards": 1,
+  "expectMinCards": 2,
   "actions": [
     {
       "kind": "renderDetail",
       "deviceId": "g3-v2-usb",
       "expectMinBlocks": 4,
-      "expectBlockTypes": ["header", "stepper", "mode-card", "slider"]
+      "expectBlockTypes": ["header", "stepper", "mode-card", "action-footer", "slider"]
+    },
+    {
+      "kind": "renderDetail",
+      "deviceId": "g75-v2-8k-usb",
+      "expectMinBlocks": 5,
+      "expectBlockTypes": ["header", "brightness", "slider", "dropdown", "mode-card", "switches"]
     }
   ]
 }

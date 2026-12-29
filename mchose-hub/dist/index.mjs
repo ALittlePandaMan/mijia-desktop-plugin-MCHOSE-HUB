@@ -283,7 +283,7 @@ function renderDeviceBlocks(model, state) {
           min: b.min,
           max: b.max,
           step: item.quickStep || b.step || 50,
-          unit: ctrl.unit || "",
+          unit: ctrl.unit || void 0,
           disabled: !online || ruleDisabled(view, values, cid),
           action: `set:${cid}`
         });
@@ -359,7 +359,7 @@ function renderDeviceBlocks(model, state) {
             blockId: `blk-${cid}-${blockSeq++}`,
             title: ctrl.label,
             prop: propKeyForControl(cid),
-            value: values[cid] !== void 0 && values[cid] !== null ? String(values[cid]) : "",
+            selected: values[cid] !== void 0 && values[cid] !== null ? String(values[cid]) : null,
             options: opts.map((o) => ({ value: String(o.value), label: o.label })),
             disabled,
             action: `set:${cid}`
@@ -411,7 +411,7 @@ function renderDeviceBlocks(model, state) {
             min: b.min,
             max: b.max,
             step: b.step || 1,
-            unit: ctrl.unit || (item.suffix && !item.scale ? item.suffix.trim() : ""),
+            unit: ctrl.unit || (item.scale ? "\u6321" : item.suffix ? item.suffix.trim() : void 0) || void 0,
             disabled,
             action: `set:${cid}`
           });
@@ -432,7 +432,7 @@ function renderDeviceBlocks(model, state) {
           min: b.min,
           max: b.max,
           step: b.step || 1,
-          unit: ctrl.unit || (item.suffix ? item.suffix.trim() : ""),
+          unit: ctrl.unit || (item.suffix ? item.suffix.trim() : void 0) || void 0,
           disabled,
           action: `set:${cid}`
         });
@@ -466,7 +466,7 @@ function renderDeviceBlocks(model, state) {
               blockId: `blk-${timeCid}-${blockSeq++}`,
               title: timeCtrl.label,
               prop: propKeyForControl(timeCid),
-              value: values[timeCid] !== void 0 && values[timeCid] !== null ? String(values[timeCid]) : "",
+              selected: values[timeCid] !== void 0 && values[timeCid] !== null ? String(values[timeCid]) : null,
               options: (timeCtrl.options || []).map((o) => ({ value: String(o.value), label: o.label })),
               disabled,
               action: `set:${timeCid}`
@@ -671,7 +671,11 @@ function createCachedReadChannel(inner) {
   let activeList = null;
   let recording = false;
   let replayIdx = 0;
+  let rawRpcCount = 0;
   return {
+    getRpcCount() {
+      return rawRpcCount;
+    },
     async sendOutput(data) {
       const bytes = toU8(data);
       const key = bytesKey("out:", bytes);
@@ -685,12 +689,14 @@ function createCachedReadChannel(inner) {
       cache.set(key, activeList);
       recording = true;
       replayIdx = 0;
+      rawRpcCount++;
       await inner.sendOutput(bytes);
     },
     async receiveInput(reportId, length, timeoutMs) {
       if (activeList && !recording) {
         return replayIdx < activeList.length ? activeList[replayIdx++] : null;
       }
+      rawRpcCount++;
       const res = await inner.receiveInput(reportId, length, timeoutMs);
       if (activeList && recording) {
         activeList.push(res);
@@ -710,12 +716,14 @@ function createCachedReadChannel(inner) {
       cache.set(key, activeList);
       recording = true;
       replayIdx = 0;
+      rawRpcCount++;
       await inner.sendFeature(bytes);
     },
     async getFeature(reportId, length) {
       if (activeList && !recording) {
         return replayIdx < activeList.length ? activeList[replayIdx++] : null;
       }
+      rawRpcCount++;
       const res = await inner.getFeature(reportId, length);
       if (activeList && recording) {
         activeList.push(res);
@@ -3039,6 +3047,12 @@ var index_default = {
     this._sequence = this._sequence + 1 & 255;
     return this._sequence;
   },
+  _delay(ms) {
+    if (this._disposed || ms <= 0) return Promise.resolve();
+    return new Promise((resolve) => {
+      this._ctx.scheduler.setTimeout(resolve, ms);
+    });
+  },
   _enqueue(deviceId, task) {
     const prev = this._queues.get(deviceId) || Promise.resolve();
     const next = prev.then(task, task);
@@ -3114,33 +3128,76 @@ var index_default = {
           const online = connRes.ok && connRes.value === "\u5728\u7EBF";
           state.online = online;
           state.reading = false;
+          if (!online) {
+            state.detailLoaded = false;
+          }
           if (online) {
             const readList = fullRefresh ? (model.controls || []).filter(
               (c) => c.id !== "connection" && c.id !== "dpi-stage-remove"
             ) : (model.controls || []).filter(
               (c) => c.id === "battery" || c.id === "dpi" || c.id === "polling-rate" || c.id === "polling-rate-reading" || c.id === "dpi-stage" || c.id === "lighting-mode"
             );
+            let lastPaceRpc = ch.getRpcCount();
             for (const ctrl of readList) {
               if (this._disposed) break;
-              const res = await adapt(ch, {
-                modelId: model.id,
-                hidProductId: hid.productId,
-                controlId: ctrl.id,
-                operation: "read",
-                sequenceSeed: this._nextSeed()
-              });
-              if (res.ok && res.kind === "value") {
-                state.values[ctrl.id] = res.value;
-                if (Array.isArray(res.options) && res.options.length > 0) {
-                  state.dynamicOptions[ctrl.id] = res.options;
+              const stageMatch = /^dpi-stage-([1-6])$/.exec(ctrl.id);
+              if (stageMatch) {
+                const count = state.values["dpi-stage-count"];
+                if (typeof count === "number" && Number(stageMatch[1]) > count) {
+                  continue;
                 }
               }
+              if (fullRefresh && ch.getRpcCount() - lastPaceRpc >= 18) {
+                lastPaceRpc = ch.getRpcCount();
+                await this._delay(250);
+                if (this._disposed) break;
+              }
+              try {
+                const res = await adapt(ch, {
+                  modelId: model.id,
+                  hidProductId: hid.productId,
+                  controlId: ctrl.id,
+                  operation: "read",
+                  sequenceSeed: this._nextSeed()
+                });
+                if (res.ok && res.kind === "value") {
+                  state.values[ctrl.id] = res.value;
+                  if (Array.isArray(res.options) && res.options.length > 0) {
+                    state.dynamicOptions[ctrl.id] = res.options;
+                  }
+                }
+              } catch (ctrlErr) {
+                if (ctrlErr && ctrlErr.code === "RATE_LIMITED") {
+                  await this._delay(350);
+                  if (this._disposed) break;
+                  try {
+                    const retry = await adapt(ch, {
+                      modelId: model.id,
+                      hidProductId: hid.productId,
+                      controlId: ctrl.id,
+                      operation: "read",
+                      sequenceSeed: this._nextSeed()
+                    });
+                    if (retry.ok && retry.kind === "value") {
+                      state.values[ctrl.id] = retry.value;
+                      if (Array.isArray(retry.options) && retry.options.length > 0) {
+                        state.dynamicOptions[ctrl.id] = retry.options;
+                      }
+                    }
+                  } catch (_) {
+                  }
+                }
+              }
+            }
+            if (fullRefresh) {
+              state.detailLoaded = true;
             }
           }
         });
       } catch (err) {
         state.online = false;
         state.reading = false;
+        state.detailLoaded = false;
         this._ctx.log.debug(`MCHOSE \u8BBE\u5907 ${model.id} \u8F6E\u8BE2\u5931\u8D25\uFF1A${err?.message || err}`);
       }
       if (!this._disposed && this._devices.has(deviceId)) {
@@ -3178,6 +3235,7 @@ var index_default = {
       const state = {
         online: false,
         reading: true,
+        detailLoaded: false,
         values: {},
         dynamicOptions: {}
       };
@@ -3275,7 +3333,8 @@ var index_default = {
   async renderDetail(deviceId) {
     const entry = this._devices.get(deviceId);
     if (!entry) return [];
-    if (entry.state.online && Object.keys(entry.state.values).length <= 2) {
+    if (entry.state.online && !entry.state.detailLoaded) {
+      entry.state.detailLoaded = true;
       await this._pollDevice(entry, true);
     }
     return renderDeviceBlocks(entry.model, entry.state);

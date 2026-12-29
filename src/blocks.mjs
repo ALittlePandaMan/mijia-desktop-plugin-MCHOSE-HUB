@@ -323,7 +323,7 @@ export function renderDeviceBlocks(model, state) {
           min: b.min,
           max: b.max,
           step: item.quickStep || b.step || 50,
-          unit: ctrl.unit || '',
+          unit: ctrl.unit || undefined,
           disabled: !online || ruleDisabled(view, values, cid),
           action: `set:${cid}`,
         });
@@ -402,7 +402,8 @@ export function renderDeviceBlocks(model, state) {
             blockId: `blk-${cid}-${blockSeq++}`,
             title: ctrl.label,
             prop: propKeyForControl(cid),
-            value: values[cid] !== undefined && values[cid] !== null ? String(values[cid]) : '',
+            selected:
+              values[cid] !== undefined && values[cid] !== null ? String(values[cid]) : null,
             options: opts.map((o) => ({ value: String(o.value), label: o.label })),
             disabled,
             action: `set:${cid}`,
@@ -454,7 +455,10 @@ export function renderDeviceBlocks(model, state) {
             min: b.min,
             max: b.max,
             step: b.step || 1,
-            unit: ctrl.unit || (item.suffix && !item.scale ? item.suffix.trim() : ''),
+            unit:
+              ctrl.unit ||
+              (item.scale ? '挡' : item.suffix ? item.suffix.trim() : undefined) ||
+              undefined,
             disabled,
             action: `set:${cid}`,
           });
@@ -475,7 +479,7 @@ export function renderDeviceBlocks(model, state) {
           min: b.min,
           max: b.max,
           step: b.step || 1,
-          unit: ctrl.unit || (item.suffix ? item.suffix.trim() : ''),
+          unit: ctrl.unit || (item.suffix ? item.suffix.trim() : undefined) || undefined,
           disabled,
           action: `set:${cid}`,
         });
@@ -509,7 +513,10 @@ export function renderDeviceBlocks(model, state) {
               blockId: `blk-${timeCid}-${blockSeq++}`,
               title: timeCtrl.label,
               prop: propKeyForControl(timeCid),
-              value: values[timeCid] !== undefined && values[timeCid] !== null ? String(values[timeCid]) : '',
+              selected:
+                values[timeCid] !== undefined && values[timeCid] !== null
+                  ? String(values[timeCid])
+                  : null,
               options: (timeCtrl.options || []).map((o) => ({ value: String(o.value), label: o.label })),
               disabled,
               action: `set:${timeCid}`,

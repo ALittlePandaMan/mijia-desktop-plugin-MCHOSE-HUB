@@ -107,8 +107,12 @@ export function createCachedReadChannel(inner) {
   let activeList = null;
   let recording = false;
   let replayIdx = 0;
+  let rawRpcCount = 0;
 
   return {
+    getRpcCount() {
+      return rawRpcCount;
+    },
     async sendOutput(data) {
       const bytes = toU8(data);
       const key = bytesKey('out:', bytes);
@@ -122,12 +126,14 @@ export function createCachedReadChannel(inner) {
       cache.set(key, activeList);
       recording = true;
       replayIdx = 0;
+      rawRpcCount++;
       await inner.sendOutput(bytes);
     },
     async receiveInput(reportId, length, timeoutMs) {
       if (activeList && !recording) {
         return replayIdx < activeList.length ? activeList[replayIdx++] : null;
       }
+      rawRpcCount++;
       const res = await inner.receiveInput(reportId, length, timeoutMs);
       if (activeList && recording) {
         activeList.push(res);
@@ -147,12 +153,14 @@ export function createCachedReadChannel(inner) {
       cache.set(key, activeList);
       recording = true;
       replayIdx = 0;
+      rawRpcCount++;
       await inner.sendFeature(bytes);
     },
     async getFeature(reportId, length) {
       if (activeList && !recording) {
         return replayIdx < activeList.length ? activeList[replayIdx++] : null;
       }
+      rawRpcCount++;
       const res = await inner.getFeature(reportId, length);
       if (activeList && recording) {
         activeList.push(res);

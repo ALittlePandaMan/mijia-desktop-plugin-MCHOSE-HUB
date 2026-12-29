@@ -383,3 +383,81 @@ test('G3 V2 & G7 MAX protocols: battery read and productName interface disambigu
   });
   assert.ok(hits.some((m) => m.id === 'g3-ultra'));
 });
+
+test('all 145 models render strict BlockNode trees matching Rust protocol.rs (deny_unknown_fields)', () => {
+  const ALLOWED = {
+    header: new Set(['type', 'blockId', 'title', 'subtitle', 'artwork', 'badge', 'connection', 'metrics', 'status']),
+    section: new Set(['type', 'blockId', 'title']),
+    'power-card': new Set(['type', 'blockId', 'label', 'prop', 'on', 'disabled', 'action']),
+    switches: new Set(['type', 'blockId', 'title', 'items']),
+    'mode-card': new Set(['type', 'blockId', 'title', 'subtitle', 'prop', 'selected', 'options', 'variant', 'headerSwitch', 'disabled', 'action']),
+    segmented: new Set(['type', 'blockId', 'title', 'prop', 'selected', 'options', 'disabled', 'action']),
+    slider: new Set(['type', 'blockId', 'title', 'prop', 'value', 'min', 'max', 'step', 'unit', 'decimals', 'disabled', 'action']),
+    stepper: new Set(['type', 'blockId', 'title', 'prop', 'value', 'min', 'max', 'step', 'unit', 'decimals', 'disabled', 'action']),
+    brightness: new Set(['type', 'blockId', 'title', 'prop', 'value', 'min', 'max', 'step', 'disabled', 'action']),
+    'color-temp': new Set(['type', 'blockId', 'title', 'prop', 'value', 'min', 'max', 'step', 'disabled', 'action']),
+    curtain: new Set(['type', 'blockId', 'title', 'prop', 'value', 'opening', 'disabled', 'action']),
+    curve: new Set(['type', 'blockId', 'title', 'points', 'xLabel', 'yLabel', 'xMin', 'xMax', 'yMin', 'yMax', 'disabled', 'action']),
+    color: new Set(['type', 'blockId', 'title', 'prop', 'hex', 'colors', 'minColors', 'maxColors', 'presets', 'disabled', 'action']),
+    readings: new Set(['type', 'blockId', 'title', 'items']),
+    dropdown: new Set(['type', 'blockId', 'title', 'prop', 'selected', 'options', 'disabled', 'action']),
+    input: new Set(['type', 'blockId', 'title', 'prop', 'value', 'placeholder', 'inputKind', 'disabled', 'action']),
+    'action-footer': new Set(['type', 'blockId', 'primary', 'secondary']),
+  };
+  const SUB_ALLOWED = {
+    connection: new Set(['label', 'online', 'transport']),
+    metric: new Set(['label', 'value']),
+    switchItem: new Set(['id', 'label', 'prop', 'checked', 'disabled', 'action']),
+    modeOption: new Set(['value', 'label', 'icon', 'disabled']),
+    dropdownOption: new Set(['value', 'label']),
+    readingItem: new Set(['id', 'label', 'value', 'unit', 'icon']),
+    footerButton: new Set(['label', 'action', 'disabled']),
+  };
+  const assertKeys = (obj, allowed, ctx) => {
+    for (const k of Object.keys(obj)) {
+      if (obj[k] === undefined) continue;
+      assert.ok(allowed.has(k), `${ctx}: unknown field "${k}"`);
+    }
+  };
+
+  let dropdownCount = 0;
+  for (const model of MODELS) {
+    const sampleValues = {};
+    for (const ctrl of model.controls || []) {
+      if (ctrl.kind === 'switch') sampleValues[ctrl.id] = true;
+      else if (ctrl.kind === 'enum' && ctrl.options?.length) sampleValues[ctrl.id] = ctrl.options[0].value;
+      else if (ctrl.kind === 'range' && ctrl.ranges?.length) sampleValues[ctrl.id] = ctrl.ranges[0].min;
+      else if (ctrl.id === 'battery') sampleValues[ctrl.id] = 85;
+    }
+    for (const state of [
+      { online: false, reading: false, values: {}, dynamicOptions: {} },
+      { online: true, reading: false, values: sampleValues, dynamicOptions: {} },
+    ]) {
+      const blocks = JSON.parse(JSON.stringify(renderDeviceBlocks(model, state)));
+      assert.ok(Array.isArray(blocks) && blocks.length >= 1, `${model.id} returned empty blocks`);
+      for (const blk of blocks) {
+        const allowed = ALLOWED[blk.type];
+        assert.ok(allowed, `${model.id}: unexpected block type ${blk.type}`);
+        assertKeys(blk, allowed, `${model.id} ${blk.type}#${blk.blockId}`);
+        if (blk.type === 'header') {
+          if (blk.connection) assertKeys(blk.connection, SUB_ALLOWED.connection, `${model.id} header.connection`);
+          for (const m of blk.metrics || []) assertKeys(m, SUB_ALLOWED.metric, `${model.id} header.metric`);
+        } else if (blk.type === 'switches') {
+          for (const it of blk.items) assertKeys(it, SUB_ALLOWED.switchItem, `${model.id} switch`);
+        } else if (blk.type === 'mode-card') {
+          for (const o of blk.options) assertKeys(o, SUB_ALLOWED.modeOption, `${model.id} modeOption`);
+        } else if (blk.type === 'dropdown') {
+          dropdownCount++;
+          assert.ok(blk.selected === null || typeof blk.selected === 'string', `${model.id} dropdown.selected must be string|null`);
+          for (const o of blk.options) assertKeys(o, SUB_ALLOWED.dropdownOption, `${model.id} dropdownOption`);
+        } else if (blk.type === 'readings') {
+          for (const it of blk.items) assertKeys(it, SUB_ALLOWED.readingItem, `${model.id} reading`);
+        } else if (blk.type === 'action-footer') {
+          assertKeys(blk.primary, SUB_ALLOWED.footerButton, `${model.id} footer.primary`);
+          if (blk.secondary) assertKeys(blk.secondary, SUB_ALLOWED.footerButton, `${model.id} footer.secondary`);
+        }
+      }
+    }
+  }
+  assert.ok(dropdownCount > 0, 'Expected dropdown blocks to be covered across catalog');
+});

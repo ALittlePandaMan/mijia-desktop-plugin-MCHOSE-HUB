@@ -77,6 +77,13 @@ export default {
     return this._sequence;
   },
 
+  _delay(ms) {
+    if (this._disposed || ms <= 0) return Promise.resolve();
+    return new Promise((resolve) => {
+      this._ctx.scheduler.setTimeout(resolve, ms);
+    });
+  },
+
   _enqueue(deviceId, task) {
     const prev = this._queues.get(deviceId) || Promise.resolve();
     const next = prev.then(task, task);
@@ -156,6 +163,9 @@ export default {
           const online = connRes.ok && connRes.value === '在线';
           state.online = online;
           state.reading = false;
+          if (!online) {
+            state.detailLoaded = false;
+          }
 
           if (online) {
             const readList = fullRefresh
@@ -172,27 +182,66 @@ export default {
                     c.id === 'lighting-mode'
                 );
 
+            let lastPaceRpc = ch.getRpcCount();
             for (const ctrl of readList) {
               if (this._disposed) break;
-              const res = await adapt(ch, {
-                modelId: model.id,
-                hidProductId: hid.productId,
-                controlId: ctrl.id,
-                operation: 'read',
-                sequenceSeed: this._nextSeed(),
-              });
-              if (res.ok && res.kind === 'value') {
-                state.values[ctrl.id] = res.value;
-                if (Array.isArray(res.options) && res.options.length > 0) {
-                  state.dynamicOptions[ctrl.id] = res.options;
+              const stageMatch = /^dpi-stage-([1-6])$/.exec(ctrl.id);
+              if (stageMatch) {
+                const count = state.values['dpi-stage-count'];
+                if (typeof count === 'number' && Number(stageMatch[1]) > count) {
+                  continue;
                 }
               }
+              if (fullRefresh && ch.getRpcCount() - lastPaceRpc >= 18) {
+                lastPaceRpc = ch.getRpcCount();
+                await this._delay(250);
+                if (this._disposed) break;
+              }
+              try {
+                const res = await adapt(ch, {
+                  modelId: model.id,
+                  hidProductId: hid.productId,
+                  controlId: ctrl.id,
+                  operation: 'read',
+                  sequenceSeed: this._nextSeed(),
+                });
+                if (res.ok && res.kind === 'value') {
+                  state.values[ctrl.id] = res.value;
+                  if (Array.isArray(res.options) && res.options.length > 0) {
+                    state.dynamicOptions[ctrl.id] = res.options;
+                  }
+                }
+              } catch (ctrlErr) {
+                if (ctrlErr && ctrlErr.code === 'RATE_LIMITED') {
+                  await this._delay(350);
+                  if (this._disposed) break;
+                  try {
+                    const retry = await adapt(ch, {
+                      modelId: model.id,
+                      hidProductId: hid.productId,
+                      controlId: ctrl.id,
+                      operation: 'read',
+                      sequenceSeed: this._nextSeed(),
+                    });
+                    if (retry.ok && retry.kind === 'value') {
+                      state.values[ctrl.id] = retry.value;
+                      if (Array.isArray(retry.options) && retry.options.length > 0) {
+                        state.dynamicOptions[ctrl.id] = retry.options;
+                      }
+                    }
+                  } catch (_) {}
+                }
+              }
+            }
+            if (fullRefresh) {
+              state.detailLoaded = true;
             }
           }
         });
       } catch (err) {
         state.online = false;
         state.reading = false;
+        state.detailLoaded = false;
         this._ctx.log.debug(`MCHOSE 设备 ${model.id} 轮询失败：${err?.message || err}`);
       }
       if (!this._disposed && this._devices.has(deviceId)) {
@@ -237,6 +286,7 @@ export default {
       const state = {
         online: false,
         reading: true,
+        detailLoaded: false,
         values: {},
         dynamicOptions: {},
       };
@@ -348,8 +398,9 @@ export default {
   async renderDetail(deviceId) {
     const entry = this._devices.get(deviceId);
     if (!entry) return [];
-    // Ensure full control state is populated when user opens detail drawer.
-    if (entry.state.online && Object.keys(entry.state.values).length <= 2) {
+    // Ensure full control state is populated the first time user opens the detail drawer.
+    if (entry.state.online && !entry.state.detailLoaded) {
+      entry.state.detailLoaded = true;
       await this._pollDevice(entry, true);
     }
     return renderDeviceBlocks(entry.model, entry.state);
