@@ -52,7 +52,8 @@ test('catalog preserves all 145 models, valid plugin.json, and existing bitmap a
   const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN_DIR, 'plugin.json'), 'utf8'));
   assert.equal(manifest.apiVersion, 3);
   assert.equal(manifest.id, 'mchose.hub');
-  assert.equal(manifest.version, '0.2.0');
+  assert.equal(manifest.version, '0.1.1');
+  assert.equal(manifest.minHost, '0.1.11');
   assert.deepEqual(manifest.platforms, ['windows']);
   assert.equal(manifest.runtime.kind, 'js');
   assert.equal(manifest.runtime.entry, 'dist/index.mjs');

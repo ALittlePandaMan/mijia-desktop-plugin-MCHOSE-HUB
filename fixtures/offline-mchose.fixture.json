@@ -4,7 +4,7 @@
     "arch": "x64",
     "target": "windows-x64",
     "packageKind": "installer",
-    "hostVersion": "0.1.10"
+    "hostVersion": "0.1.11"
   },
   "mock": {
     "hidDevices": [

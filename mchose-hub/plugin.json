@@ -2,12 +2,12 @@
   "apiVersion": 3,
   "id": "mchose.hub",
   "name": "MCHOSE HUB",
-  "version": "0.2.0",
+  "version": "0.1.1",
   "description": "通过 USB 有线或 2.4G 接收器管理兼容的迈从（MCHOSE）鼠标和键盘（Plugin API v3）。",
   "author": "ALittlePandaMan",
   "homepage": "https://github.com/ALittlePandaMan/mijia-desktop-plugin-MCHOSE-HUB",
   "license": "MIT",
-  "minHost": "0.1.10",
+  "minHost": "0.1.11",
   "icon": "assets/icon.png",
   "platforms": [
     "windows"

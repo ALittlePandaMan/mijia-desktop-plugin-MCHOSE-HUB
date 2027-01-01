@@ -37,7 +37,9 @@ def main():
     tag, source, previous, path = sys.argv[1:]
     file = Path(path)
     with ZipFile(file) as archive:
-        manifest = json.loads(archive.read("manifest.json"))
+        manifest = json.loads(archive.read("plugin.json"))
+        if manifest.get("apiVersion") != 3 or manifest["runtime"]["entry"] not in archive.namelist():
+            sys.exit("Expected a Plugin API v3 package with its declared entry")
     if file.name != "mijia-plugin.zip" or (manifest["id"], f"v{manifest['version']}") != ("mchose.hub", tag):
         sys.exit(f"Plugin manifest does not match release {tag}")
 
@@ -81,7 +83,7 @@ def main():
             "api", "--method", "POST", endpoint,
             "-f", f"tag_name={tag}", "-f", f"target_commitish={source}",
             "-F", "draft=true", "-f", f"name={title}",
-            "-f", f"body={MARKER}\n\n{notes['body']}",
+            "-f", f"body={MARKER}\n\n适用于 Windows 版米家 Desktop {manifest['minHost']} 及以上版本（Plugin API v3）。升级客户端后请重新安装并授权。旧版客户端请保留 0.1.0。\n\n下载 `mijia-plugin.zip`，打开 **设置 → 插件 → 商店 → 本地上传** 安装。\n\n{notes['body']}",
         ))
 
     content = file.read_bytes()
@@ -108,11 +110,9 @@ def main():
     else:
         sys.exit(f"GitHub asset verification failed for {tag}")
 
-    # Older clients use GitHub's Latest endpoint for direct-link installations.
-    make_latest = "true" if manifest["pluginApi"] == 1 else "false"
     published = json.loads(gh(
         "api", "--method", "PATCH", f"{endpoint}/{draft['id']}",
-        "-F", "draft=false", "-f", f"make_latest={make_latest}",
+        "-F", "draft=false", "-f", "make_latest=true",
         "-f", f"tag_name={tag}", "-f", f"target_commitish={source}",
     ))
     if published["draft"] or published["tag_name"] != tag:

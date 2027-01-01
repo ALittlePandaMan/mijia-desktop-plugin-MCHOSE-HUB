@@ -43,7 +43,7 @@ def main() -> None:
         p.error("Expected Plugin API v3 manifest (apiVersion: 3)")
     if args.version:
         if not RELEASE_VERSION.fullmatch(args.version):
-            p.error("Expected a stable release version such as 0.2.0")
+            p.error("Expected a stable release version such as 0.1.1")
         metadata["version"] = args.version
 
     manifest_bytes = (json.dumps(metadata, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
@@ -58,7 +58,7 @@ def main() -> None:
         p.error(f"Missing dist/ directory in {directory}")
     js_count = 0
     js_total = 0
-    for path in sorted(dist_dir.rglob("*")):
+    for path in sorted(dist_dir.rglob("*"), key=lambda p: p.relative_to(directory).as_posix()):
         if path.is_symlink():
             p.error(f"Symlink forbidden: {path}")
         if not path.is_file():
@@ -67,7 +67,7 @@ def main() -> None:
         ext = path.suffix.lower()
         if ext not in (".mjs", ".js"):
             p.error(f"Unexpected non-ESM file in dist/: {rel}")
-        data = path.read_bytes()
+        data = path.read_bytes().replace(b"\r\n", b"\n")
         js_count += 1
         js_total += len(data)
         members.append((rel, data))
@@ -84,7 +84,7 @@ def main() -> None:
     # Collect bitmap assets under assets/
     assets_dir = directory / "assets"
     if assets_dir.is_dir():
-        for path in sorted(assets_dir.rglob("*")):
+        for path in sorted(assets_dir.rglob("*"), key=lambda p: p.relative_to(directory).as_posix()):
             if path.is_symlink():
                 p.error(f"Symlink forbidden: {path}")
             if not path.is_file():
@@ -106,7 +106,7 @@ def main() -> None:
             member = zipfile.ZipInfo(name)
             member.create_system = 3
             member.external_attr = 0o100644 << 16
-            archive.writestr(member, data, compress_type=zipfile.ZIP_DEFLATED)
+            archive.writestr(member, data, compress_type=zipfile.ZIP_STORED)
 
     zip_bytes = output.read_bytes()
     if len(zip_bytes) > MAX_ZIP_BYTES:

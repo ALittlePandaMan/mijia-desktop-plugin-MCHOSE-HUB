@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'src/**'
       - 'mchose-hub/plugin.json'
       - 'mchose-hub/dist/**'
       - 'mchose-hub/assets/**'
@@ -21,12 +22,14 @@ on:
         type: boolean
         default: false
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: release-plugin-main
   cancel-in-progress: false
 jobs:
   release:
+    permissions:
+      contents: write
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20

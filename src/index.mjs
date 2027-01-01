@@ -1,5 +1,5 @@
 /**
- * MCHOSE HUB — Plugin API v3 Entry (`mchose.hub` v0.2.0).
+ * MCHOSE HUB — Plugin API v3 Entry (`mchose.hub` v0.1.1).
  *
  * Pure QuickJS-NG ESM plugin managing 145 MCHOSE mouse and keyboard models over L1 `ctx.hid`.
  * Zero external runtime dependencies, serialized per-device HID I/O, immediate local optimistic
